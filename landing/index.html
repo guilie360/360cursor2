@@ -30,10 +30,24 @@
 <link rel="stylesheet" href="/shared/css/scrollbar.css?v=1">
 <link rel="stylesheet" href="/shared/css/safe-area.css?v=9">
 <link rel="stylesheet" href="/shared/css/site-chrome.css?v=8">
-<link rel="stylesheet" href="/shared/css/global-nav.css?v=13">
+<link rel="stylesheet" href="/shared/css/global-nav.css?v=14">
 <link rel="preconnect" href="https://boxies.b-cdn.net" crossorigin>
-<link rel="stylesheet" href="/landing/css/landing.css?v=story28">
+<link rel="stylesheet" href="/landing/css/landing.css?v=story29">
 <link rel="preload" as="image" href="/landing/assets/door-closed-2x.webp" type="image/webp">
+<script>
+/* Demo abierta desde Mi perfil: chrome de retorno (antes del menú global). */
+(function () {
+  try {
+    var params = new URLSearchParams(location.search || '');
+    var fromQ = params.get('from') === 'miperfil';
+    var fromS = sessionStorage.getItem('boxiesDemoFromPerfil') === '1';
+    if (!fromQ && !fromS) return;
+    document.documentElement.classList.add('demo-from-perfil');
+    sessionStorage.setItem('boxiesDemoFromPerfil', '1');
+    sessionStorage.setItem('boxiesForceSection', 'demo');
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
 <div class="page-transit" id="pageTransit" aria-hidden="true">
@@ -112,8 +126,8 @@
 <script src="/shared/js/fullscreen-persist.js?v=9"></script>
 <script src="/shared/js/nav-no-status.js?v=2"></script>
 <script src="/shared/js/page-transit.js?v=6"></script>
-<script src="/shared/js/global-nav.js?v=28"></script>
+<script src="/shared/js/global-nav.js?v=29"></script>
 <script src="/landing/js/scroll-story.js?v=20"></script>
-<script src="/landing/js/landing.js?v=story11"></script>
+<script src="/landing/js/landing.js?v=story12"></script>
 </body>
 </html>

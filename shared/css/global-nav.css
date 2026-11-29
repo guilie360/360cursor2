@@ -66,6 +66,19 @@ body.page-transit-on .showroom{
   animation:menuBreath 2s ease-in-out infinite;
   transition:opacity .35s var(--nav-ease),visibility .35s,transform .35s var(--nav-ease);
 }
+/* Demo desde Mi perfil: sin menú de marketing */
+html.demo-from-perfil .menu-toggle,
+body.demo-from-perfil .menu-toggle,
+html.demo-from-perfil .menu-overlay,
+body.demo-from-perfil .menu-overlay,
+html.demo-from-perfil .menu-panel,
+body.demo-from-perfil .menu-panel{
+  display:none!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+  opacity:0!important;
+  animation:none!important;
+}
 .menu-toggle span{
   display:block;width:22px;height:2px;background:#efeae3;border-radius:1px;
   transform-origin:center;

@@ -378,6 +378,55 @@ body:has(.page-transit.on) .final-quote-cta,
 html.page-transit-on .final-quote-cta{
   opacity:0;visibility:hidden;pointer-events:none;
 }
+
+/* Demo abierta desde Mi perfil: sin Cotizar; flecha de retorno */
+html.demo-from-perfil #finalQuoteCta,
+body.demo-from-perfil #finalQuoteCta,
+html.demo-from-perfil .final-quote-cta,
+body.demo-from-perfil .final-quote-cta{
+  display:none!important;
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+.demo-back-to-perfil{
+  position:fixed;
+  top:max(14px, env(safe-area-inset-top, 0px));
+  left:max(14px, env(safe-area-inset-left, 0px));
+  z-index:10060;
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  min-height:44px;
+  padding:0 16px 0 12px;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:13px;
+  background:rgba(10,10,10,.55);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+  color:#efeae3;
+  text-decoration:none;
+  font:600 11px/1 DM Sans, system-ui, sans-serif;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  transition:border-color .25s, background .25s, color .25s, transform .2s;
+}
+.demo-back-to-perfil svg{
+  width:18px;height:18px;flex:0 0 auto;
+  stroke:currentColor;fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.demo-back-to-perfil:hover{
+  border-color:rgba(255,255,255,.28);
+  background:rgba(18,18,18,.72);
+  color:#fff;
+}
+.demo-back-to-perfil:active{transform:scale(.98)}
+body.demo-open .demo-back-to-perfil,
+body:has(.page-transit.on) .demo-back-to-perfil,
+html.page-transit-on .demo-back-to-perfil{
+  opacity:0;visibility:hidden;pointer-events:none;
+}
 @media(max-width:900px){
   .final{
     min-height:100svh;

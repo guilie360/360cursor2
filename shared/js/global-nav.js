@@ -422,6 +422,12 @@
     }
 
     function goDemo() {
+      /* Desde Mi perfil: modo retorno (sin menú/Cotizar, flecha a /miperfil/) */
+      if (isMiperfil()) {
+        try { sessionStorage.setItem('boxiesDemoFromPerfil', '1'); } catch (eFlag) {}
+        goKeepFs('/?from=miperfil#demo');
+        return;
+      }
       if (onLanding()) {
         close();
         window.BoxiesGoToSection('demo', { updateHash: true });

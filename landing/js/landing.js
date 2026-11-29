@@ -5,6 +5,18 @@ const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const ss=(a,b,v)=>{v=clamp((v-a)/(b-a));return v*v*(3-2*v)};
 /* Evitar que el navegador restaure un scroll viejo al volver desde /cotizar */
 if('scrollRestoration' in history) history.scrollRestoration='manual';
+(function earlyDemoFromPerfil(){
+  try{
+    const params=new URLSearchParams(location.search||'');
+    const fromQ=params.get('from')==='miperfil';
+    const fromS=sessionStorage.getItem('boxiesDemoFromPerfil')==='1';
+    if(!fromQ&&!fromS) return;
+    document.documentElement.classList.add('demo-from-perfil');
+    document.body.classList.add('demo-from-perfil');
+    sessionStorage.setItem('boxiesDemoFromPerfil','1');
+    sessionStorage.setItem('boxiesForceSection','demo');
+  }catch(e){}
+})();
 (function earlyHashPin(){
   try{
     const force=sessionStorage.getItem('boxiesForceSection');
@@ -364,5 +376,34 @@ demoExplore.addEventListener('click',()=>{
 demoBack.addEventListener('click',closeDemoPage);
 addEventListener('popstate',()=>{if(demoPage.classList.contains('active'))closeDemoPage()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDemoPage()});
+
+(function mountDemoBackToPerfil(){
+  try{
+    if(!document.documentElement.classList.contains('demo-from-perfil')&&
+       !document.body.classList.contains('demo-from-perfil')) return;
+    document.body.classList.add('demo-from-perfil');
+    document.documentElement.classList.add('demo-from-perfil');
+    if(document.getElementById('demoBackToPerfil')) return;
+    const a=document.createElement('a');
+    a.id='demoBackToPerfil';
+    a.className='demo-back-to-perfil mag';
+    a.href='/miperfil/';
+    a.setAttribute('aria-label','Volver a Mi perfil');
+    a.setAttribute('data-cursor','MI PERFIL');
+    a.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Mi perfil</span>';
+    a.addEventListener('click',e=>{
+      e.preventDefault();
+      try{sessionStorage.removeItem('boxiesDemoFromPerfil')}catch(err){}
+      try{
+        if(window.BoxiesPageTransit){
+          window.BoxiesPageTransit.markPending();
+          window.BoxiesPageTransit.show();
+        }
+      }catch(e2){}
+      location.href='/miperfil/';
+    });
+    document.body.appendChild(a);
+  }catch(e){}
+})();
 
 /* Año fijo según la referencia visual: 2026. */
