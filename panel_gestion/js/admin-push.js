@@ -97,12 +97,14 @@
 
   function ensureButton() {
     if (!isAdmin()) return;
-    var actions = document.querySelector('#teamChatPopup .chat-popup-actions');
-    if (!actions || document.getElementById('adminPushToggle')) return;
+    var menu = document.getElementById('chatToolsMenu');
+    var host = menu || document.querySelector('#teamChatPopup .chat-popup-actions');
+    if (!host || document.getElementById('adminPushToggle')) return;
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'adminPushToggle';
-    btn.className = 'chat-popup-clear';
+    btn.className = menu ? 'chat-tools-item' : 'chat-popup-clear';
+    btn.setAttribute('role', 'menuitem');
     btn.title = 'Notificaciones en este celular';
     function refreshLabel() {
       var on = false;
@@ -110,6 +112,7 @@
         on = localStorage.getItem('boxiesAdminPushOn') === '1';
       } catch (e) {}
       btn.textContent = on ? 'Avisos ON' : 'Avisos';
+      btn.classList.toggle('is-on', on);
     }
     refreshLabel();
     btn.addEventListener('click', async function () {
@@ -133,7 +136,10 @@
         btn.disabled = false;
       }
     });
-    actions.insertBefore(btn, actions.firstChild);
+    /* Dentro del menú ⋯, Avisos arriba de Borrar */
+    var clearBtn = document.getElementById('teamChatClearBtn');
+    if (menu && clearBtn) host.insertBefore(btn, clearBtn);
+    else host.insertBefore(btn, host.firstChild);
   }
 
   function boot() {

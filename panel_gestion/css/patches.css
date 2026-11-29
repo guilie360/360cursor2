@@ -27,7 +27,30 @@ body.workspace-authenticated #hunterGoalFooter #portalBack:focus-visible,
 /* Por encima del menú (10060) y del panel (10051); cursor custom sigue a 10070+ */
 #teamChatPopup{position:fixed;right:16px;bottom:72px;z-index:10080!important;width:min(560px,calc(100vw - 28px));height:min(760px,calc(100dvh - 100px));min-height:420px;display:flex;flex-direction:column;overflow:hidden;background:#151515;border:1px solid #555;border-radius:16px;padding:18px;box-shadow:0 24px 80px rgba(0,0,0,.72)}
 #teamChatPopup.portal-hidden{display:none!important}
-.chat-popup-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex:0 0 auto}.chat-popup-head h3{margin:0;font:26px Italiana,Georgia,serif}.chat-popup-actions{display:flex;align-items:center;gap:8px}.chat-popup-clear{border:1px solid #555;background:transparent;color:#cfcfcf;min-height:36px;padding:0 12px;border-radius:8px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}.chat-popup-clear:hover{border-color:#888;color:#fff}.chat-popup-close{border:1px solid #444;background:#111;color:#eee;width:36px;height:36px;border-radius:8px;font-size:20px;cursor:pointer}
+.chat-popup-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex:0 0 auto}
+.chat-popup-head h3{margin:0;font:clamp(20px,5.2vw,26px) Italiana,Georgia,serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-popup-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.chat-popup-clear{border:1px solid #555;background:transparent;color:#cfcfcf;min-height:36px;padding:0 12px;border-radius:8px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.chat-popup-clear:hover{border-color:#888;color:#fff}
+.chat-popup-close{border:1px solid #444;background:#111;color:#eee;width:36px;height:36px;border-radius:8px;font-size:20px;cursor:pointer;flex:0 0 auto}
+.chat-tools{position:relative;flex:0 0 auto}
+.chat-tools-toggle{
+  width:36px;height:36px;border-radius:8px;border:1px solid #444;background:#111;color:#eee;
+  font:700 18px/1 Georgia,serif;letter-spacing:.02em;cursor:pointer;padding:0
+}
+.chat-tools-toggle[aria-expanded="true"],.chat-tools-toggle:hover{border-color:#888;color:#fff}
+.chat-tools-menu{
+  position:absolute;top:calc(100% + 6px);right:0;z-index:5;min-width:148px;
+  display:grid;gap:4px;padding:8px;border-radius:12px;border:1px solid rgba(255,255,255,.14);
+  background:#161616;box-shadow:0 16px 40px rgba(0,0,0,.55)
+}
+.chat-tools-menu.portal-hidden{display:none!important}
+.chat-tools-item{
+  width:100%;text-align:left;border:0;background:transparent;color:#eee;
+  min-height:40px;padding:8px 12px;border-radius:9px;font:600 13px Manrope,Arial,sans-serif;cursor:pointer
+}
+.chat-tools-item:hover,.chat-tools-item.is-on{background:#2a2a2a}
+.chat-tools-item.portal-hidden{display:none!important}
 #teamChatPopup .portal-toolbar{display:none!important}#teamChatPopup .chat-current-thread{display:none!important}
 #teamChatPopup .team-chat-messages{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;padding:18px;margin:0 0 12px;border-radius:12px}
 #teamChatPopup .team-chat-message{max-width:78%;padding:12px 15px}#teamChatPopup .team-chat-message p{font-size:14px;line-height:1.5}
@@ -119,7 +142,6 @@ body:not(.workspace-authenticated) #teamChatFloat,body:not(.workspace-authentica
 .chat-invite-panel{position:absolute;inset:auto 12px 110px 12px;z-index:2;max-height:46%;overflow:auto;background:#141414;border:1px solid rgba(255,255,255,.14);border-radius:13px;padding:12px 14px;box-shadow:0 18px 40px rgba(0,0,0,.55)}
 .chat-invite-panel.portal-hidden{display:none!important}
 .chat-invite-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font:600 12px Manrope,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.55)}
-#chatAccountsBtn.is-on{border-color:#fff;color:#fff}
 .chat-accounts{display:grid;gap:14px}
 .chat-account-form{display:grid;gap:10px;padding:12px;border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(0,0,0,.25)}
 .chat-account-form .field{display:grid;gap:4px;margin:0}

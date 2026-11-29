@@ -790,28 +790,48 @@
     }
   }
 
+  function closeChatToolsMenu() {
+    var menu = $('chatToolsMenu');
+    var toggle = $('chatToolsToggle');
+    if (menu) menu.classList.add('portal-hidden');
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+  }
+
+  function ensureChatToolsMenu() {
+    var toggle = $('chatToolsToggle');
+    var menu = $('chatToolsMenu');
+    if (!toggle || !menu || toggle.dataset.bound === '1') return;
+    toggle.dataset.bound = '1';
+    toggle.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var open = menu.classList.contains('portal-hidden');
+      menu.classList.toggle('portal-hidden', !open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', function (e) {
+      var tools = $('chatTools');
+      if (!tools || tools.contains(e.target)) return;
+      closeChatToolsMenu();
+    });
+  }
+
   function ensureAccountsButton() {
-    var actions = document.querySelector('#teamChatPopup .chat-popup-actions');
-    if (!actions) return;
+    ensureChatToolsMenu();
     var btn = $('chatAccountsBtn');
+    if (!btn) return;
     if (!isAdmin()) {
-      if (btn) btn.style.display = 'none';
+      btn.classList.add('portal-hidden');
       return;
     }
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'chatAccountsBtn';
-      btn.className = 'chat-popup-clear';
-      btn.textContent = 'Cuentas';
-      btn.title = 'Gestionar cuentas de equipo';
-      actions.insertBefore(btn, actions.firstChild);
-      btn.addEventListener('click', function () {
-        openAccountsView();
-      });
-    }
-    btn.style.display = '';
+    btn.classList.remove('portal-hidden');
     btn.classList.toggle('is-on', state.activeView === 'accounts');
+    if (btn.dataset.bound === '1') return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function () {
+      closeChatToolsMenu();
+      openAccountsView();
+    });
   }
 
   async function openClientChat(clientId, clientName) {
@@ -1426,6 +1446,7 @@
       clearBtn.addEventListener('click', async function () {
         try {
           clearBtn.disabled = true;
+          closeChatToolsMenu();
           await clearCurrentChat();
         } catch (err) {
           alert(err.message || 'No se pudo borrar el chat');
