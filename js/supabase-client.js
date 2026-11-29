@@ -344,12 +344,15 @@ function handoffHostedShowroomGate(row) {
     var stage = document.createElement('div');
     stage.className = 'hsg-stage';
     var frame = document.createElement('iframe');
-    frame.title = title;
+    frame.title = 'Recorrido virtual de ' + title;
+    /* Same pattern ViewRoom documents: src = showroom link + allowfullscreen */
+    frame.setAttribute('allowfullscreen', '');
     frame.setAttribute(
       'allow',
       'fullscreen; autoplay; encrypted-media; xr-spatial-tracking; gyroscope; accelerometer'
     );
     frame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+    frame.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#000';
     stage.appendChild(frame);
 
     document.body.appendChild(root);
