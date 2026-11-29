@@ -389,15 +389,7 @@ function handoffHostedShowroomGate(row) {
       'border-top-color:#fff;animation:hsgspin .8s linear infinite}' +
       '@keyframes hsgspin{to{transform:rotate(360deg)}}' +
       '.hsg-loader p{margin:0;color:rgba(255,255,255,.55);font:500 13px/1.4 Manrope,Arial,sans-serif}' +
-      /* Keep iframe fully painted under the loader (no opacity:0) so ViewRoom is not throttled. */
-      '.hsg-stage{position:fixed;inset:0;display:none;background:#000;z-index:4;' +
-      'contain:strict;isolation:isolate}' +
-      '.hsg-stage.is-on{display:block}' +
-      '.hsg-stage.is-live{z-index:5}' +
-      '.hsg-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;' +
-      'display:block}' +
-      '.hsg-fallback{display:none;position:absolute;z-index:3;left:50%;bottom:110px;transform:translateX(-50%);' +
-      'text-align:center;width:min(420px,90vw)}' +
+      '.hsg-fallback{display:none;margin-top:28px;text-align:center;width:min(420px,90vw)}' +
       '.hsg-fallback.is-on{display:block}' +
       '.hsg-fallback a{color:#fff;font:600 13px Manrope,Arial,sans-serif}';
     document.head.appendChild(style);
@@ -411,37 +403,22 @@ function handoffHostedShowroomGate(row) {
         (tourReady
           ? '<button type="button" class="hsg-explore" id="hsgStart">EXPLORAR</button>'
           : '<p class="hsg-soon" id="hsgSoon">Próximamente</p>') +
+        '<div class="hsg-fallback" id="hsgFallback">' +
+          '<a id="hsgOpenLink" href="#" rel="noopener">Abrir showroom</a>' +
+        '</div>' +
       '</div>' +
       (isDemo
         ? ('<button type="button" class="hsg-back" id="hsgBack" aria-label="Volver a demos" title="Volver">' +
             '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>' +
           '</button>')
-        : '') +
-      '<div class="hsg-fallback" id="hsgFallback">' +
-        '<a id="hsgOpenLink" href="#" target="_blank" rel="noopener">Abrir showroom</a>' +
-      '</div>';
+        : '');
     root.querySelector('.hsg-title').textContent = title;
 
     var loader = document.createElement('div');
     loader.className = 'hsg-loader';
     loader.innerHTML = '<div class="hsg-spinner" aria-hidden="true"></div><p>Cargando showroom…</p>';
 
-    var stage = document.createElement('div');
-    stage.className = 'hsg-stage';
-    var frame = document.createElement('iframe');
-    frame.title = 'Recorrido virtual de ' + title;
-    frame.setAttribute('allowfullscreen', '');
-    frame.setAttribute(
-      'allow',
-      'fullscreen; autoplay; encrypted-media; xr-spatial-tracking; gyroscope; accelerometer'
-    );
-    frame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
-    frame.setAttribute('loading', 'eager');
-    frame.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#000';
-    stage.appendChild(frame);
-
     document.body.appendChild(root);
-    document.body.appendChild(stage);
     document.body.appendChild(loader);
 
     var startBtn = document.getElementById('hsgStart');
@@ -450,30 +427,13 @@ function handoffHostedShowroomGate(row) {
     var openLink = document.getElementById('hsgOpenLink');
     if (openLink) openLink.href = tourReady ? (embedUrl || '#') : '/#demo';
 
-    /* Opaque cover only — iframe stays fully active underneath to avoid VR UI stalls. */
-    var VR_WARMUP_MS = 5200;
-    var VR_FAILSAFE_MS = 45000;
-
-    function nudgeFrameLayout() {
-      try {
-        window.dispatchEvent(new Event('resize'));
-      } catch (_eResize) {}
-      try {
-        if (frame && typeof frame.focus === 'function') frame.focus();
-      } catch (_eFocus) {}
-    }
-
-    function stopChromeWatch() {
-      try {
-        if (moChrome) moChrome.disconnect();
-      } catch (_eMoStop) {}
-      moChrome = null;
-    }
-
+    /*
+     * ViewRoom in a cross-origin iframe adds ~3s stalls after each animation.
+     * Top-level navigation matches opening the tour directly (same performance).
+     */
     function showFallback(msg) {
       loader.classList.remove('is-on');
-      stage.classList.remove('is-on', 'is-live');
-      if (root && root.parentNode) root.style.display = 'flex';
+      if (root) root.style.display = 'flex';
       if (fallback) fallback.classList.add('is-on');
       if (msg && fallback) {
         var note = fallback.querySelector('.hsg-fallback-note');
@@ -487,19 +447,6 @@ function handoffHostedShowroomGate(row) {
       }
     }
 
-    function revealTour() {
-      loader.classList.remove('is-on');
-      stage.classList.add('is-live');
-      if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
-      if (root && root.parentNode) root.parentNode.removeChild(root);
-      stopChromeWatch();
-      requestAnimationFrame(function () {
-        nudgeFrameLayout();
-        setTimeout(nudgeFrameLayout, 120);
-        setTimeout(nudgeFrameLayout, 600);
-      });
-    }
-
     function startTour() {
       if (!tourReady) return;
       if (!embedUrl) {
@@ -509,39 +456,27 @@ function handoffHostedShowroomGate(row) {
       if (root) root.style.display = 'none';
       if (fallback) fallback.classList.remove('is-on');
       loader.classList.add('is-on');
-      stage.classList.add('is-on');
-      stopChromeWatch();
-
-      var settled = false;
-      var warmupTimer = null;
-      var failTimer = setTimeout(function () {
-        if (settled) return;
-        settled = true;
-        if (warmupTimer) clearTimeout(warmupTimer);
-        showFallback('El tour tarda en cargar. Ábrelo directamente:');
-      }, VR_FAILSAFE_MS);
-
-      frame.onload = function () {
-        if (settled) return;
-        if (warmupTimer) clearTimeout(warmupTimer);
-        warmupTimer = setTimeout(function () {
-          if (settled) return;
-          settled = true;
-          clearTimeout(failTimer);
-          revealTour();
-        }, VR_WARMUP_MS);
-      };
       try {
-        frame.src = embedUrl;
-      } catch (eSrc) {
-        clearTimeout(failTimer);
-        if (warmupTimer) clearTimeout(warmupTimer);
-        settled = true;
-        showFallback('No se pudo embeber el showroom');
+        sessionStorage.setItem(
+          'boxiesShowroomReturn',
+          isDemo ? '/#demo' : ('/' + String((row && row.slug) || '').replace(/^\/+/, ''))
+        );
+      } catch (_eRet) {}
+      try {
+        window.location.assign(embedUrl);
+      } catch (_eGo) {
+        loader.classList.remove('is-on');
+        showFallback('No se pudo abrir el showroom');
       }
     }
 
     if (startBtn) startBtn.addEventListener('click', startTour);
+    if (openLink && tourReady) {
+      openLink.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        startTour();
+      });
+    }
     if (backBtn) {
       backBtn.addEventListener('click', function () {
         try { window.location.href = '/#demo'; } catch (_eBack) { window.location.assign('/#demo'); }
