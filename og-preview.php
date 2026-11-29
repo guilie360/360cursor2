@@ -10,9 +10,9 @@ $slug = isset($_GET['slug']) ? (string) $_GET['slug'] : '';
 $slug = preg_replace('/[^A-Za-z0-9_-]/', '', $slug);
 
 $defaults = array(
-  'title' => '360Preventa',
-  'description' => 'Showroom Digital 360° para preventa inmobiliaria.',
-  'image' => 'https://360preventa.com/assets/taroa/og-share.png',
+  'title' => '360Preventa — Real estate experience',
+  'description' => 'Experiencias digitales para comercializar proyectos inmobiliarios en preventa.',
+  'image' => 'https://360preventa.com/assets/brand/360preventa-og-share.jpg',
   'url' => 'https://360preventa.com/'
 );
 
