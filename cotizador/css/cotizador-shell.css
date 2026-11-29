@@ -680,7 +680,11 @@ body.cotizador-app #pathChooser .flip-card{
   min-width:0!important;
   width:100%!important;
 }
-/* Cel: apiladas, altura al contenido (sin hueco vacío alargado) */
+/*
+ * Cel: frente compacto (altura = contenido).
+ * El reverso NO hereda esa altura: al .flipped se abre el alto para la imagen.
+ * “Desde” en flujo normal (no absolute) para que no se monte sobre el subtítulo.
+ */
 @media (max-width:850px){
   body.cotizador-app #pathChooser.path-chooser-visual:not(.hidden){
     grid-template-columns:minmax(0,1fr)!important;
@@ -693,11 +697,14 @@ body.cotizador-app #pathChooser .flip-card{
     width:100%!important;
     max-width:none!important;
   }
+  body.cotizador-app #pathChooser .flip-card:not(.flipped){
+    min-height:0!important;
+  }
   body.cotizador-app #pathChooser .visual-choice,
   body.cotizador-app #pathChooser .flip-front{
     height:auto!important;
     min-height:0!important;
-    padding:20px 18px 16px!important;
+    padding:18px 16px 14px!important;
   }
   body.cotizador-app #pathChooser .flip-front{
     grid-template-rows:auto auto auto!important;
@@ -705,17 +712,36 @@ body.cotizador-app #pathChooser .flip-card{
   }
   body.cotizador-app #pathChooser .flip-front .visual-copy{
     max-width:100%!important;
-    margin:0 0 4px!important;
+    margin:0!important;
+    gap:0!important;
   }
   body.cotizador-app #pathChooser .flip-front .visual-title{
-    font-size:var(--t-lg)!important;
+    font-size:clamp(28px,7.2vw,36px)!important;
+    line-height:1.05!important;
     overflow-wrap:anywhere;
   }
   body.cotizador-app #pathChooser .flip-front .visual-subtitle{
-    max-width:36ch!important;
-    margin:8px 0 10px!important;
+    max-width:100%!important;
+    margin:8px 0 0!important;
   }
+  /* Precio: “Desde” encima en bloque, sin absolute */
   body.cotizador-app #pathChooser .flip-front .visual-price{
+    position:relative!important;
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:flex-start!important;
+    margin-top:12px!important;
+    font-size:clamp(32px,8vw,40px)!important;
+  }
+  body.cotizador-app #pathChooser .flip-front .visual-from{
+    position:static!important;
+    left:auto!important;
+    top:auto!important;
+    display:block!important;
+    margin:0 0 4px!important;
+    font-style:normal!important;
+  }
+  body.cotizador-app #pathChooser .flip-front .price-vat-note{
     margin-top:4px!important;
   }
   body.cotizador-app #pathChooser .flip-front .visual-saving{
@@ -725,7 +751,7 @@ body.cotizador-app #pathChooser .flip-card{
   body.cotizador-app #pathChooser .flip-front .included-strip,
   body.cotizador-app #pathChooser .flip-front .manual-feature-strip{
     min-height:0!important;
-    margin:10px 0 8px!important;
+    margin:12px 0 8px!important;
     padding:8px 0!important;
   }
   body.cotizador-app #pathChooser .included-strip small,
@@ -733,23 +759,36 @@ body.cotizador-app #pathChooser .flip-card{
     white-space:normal!important;
     font-size:var(--t-xs)!important;
   }
+  body.cotizador-app #pathChooser .included-strip svg,
+  body.cotizador-app #pathChooser .manual-feature-strip svg{
+    width:22px!important;
+    height:22px!important;
+  }
   body.cotizador-app #pathChooser .visual-cta-bottom{
-    margin-top:4px!important;
+    margin-top:2px!important;
     min-height:0!important;
   }
 }
 @media (max-width:520px){
   body.cotizador-app #pathChooser .visual-choice,
   body.cotizador-app #pathChooser .flip-front{
-    padding:18px 16px 14px!important;
+    padding:16px 14px 12px!important;
+  }
+  body.cotizador-app #pathChooser .flip-front .visual-title{
+    font-size:clamp(26px,7vw,32px)!important;
   }
   body.cotizador-app #pathChooser .flip-front .visual-subtitle{
-    margin:6px 0 8px!important;
+    margin-top:6px!important;
     font-size:var(--t-sm)!important;
+    line-height:1.4!important;
+  }
+  body.cotizador-app #pathChooser .flip-front .visual-price{
+    margin-top:10px!important;
+    font-size:clamp(30px,8.5vw,36px)!important;
   }
   body.cotizador-app #pathChooser .flip-front .included-strip,
   body.cotizador-app #pathChooser .flip-front .manual-feature-strip{
-    margin:8px 0 6px!important;
+    margin:10px 0 6px!important;
     padding:6px 0!important;
   }
 }

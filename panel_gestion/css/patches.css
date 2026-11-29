@@ -593,7 +593,7 @@ body.hunter-mode .portal{min-height:0}
 
 /* ===== patch ===== */
 
-/* Precio y textos de ambas tarjetas sobre las mismas líneas: el bloque de precio se ancla al fondo del texto */
+/* Precio alineado: en desktop “Desde” flota; en móvil va en flujo (evita solape) */
 #pathChooser .flip-front .visual-copy{align-self:stretch!important}
 #pathChooser .flip-front .visual-title{font-size:clamp(34px,3.25vw,48px)!important;line-height:1.02!important}
 #pathChooser .flip-front .visual-subtitle{margin-bottom:46px!important}
@@ -601,6 +601,17 @@ body.hunter-mode .portal{min-height:0}
 #pathChooser .flip-front .visual-from{position:absolute;left:2px;top:-21px;font:600 12px/1 'Manrope',Arial;font-style:normal;letter-spacing:.04em;color:#e8e3d9}
 #pathChooser .flip-front .visual-saving{min-height:32px}
 #pathChooser .flip-front .visual-note{color:#b9b2a6;font-size:13px;letter-spacing:0}
+@media(max-width:850px){
+  #pathChooser .flip-front .visual-subtitle{margin-bottom:0!important}
+  #pathChooser .flip-front .visual-price{
+    display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+    margin-top:12px!important
+  }
+  #pathChooser .flip-front .visual-from{
+    position:static!important;left:auto!important;top:auto!important;
+    display:block!important;margin:0 0 4px!important
+  }
+}
 
 /* ===== patch ===== */
 
