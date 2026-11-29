@@ -383,19 +383,13 @@ function handoffHostedShowroomGate(row) {
       '.hsg-explore{min-width:132px;padding:15px 17px;margin-top:32px}' +
       '.hsg-back{width:48px;height:48px;left:20px;bottom:20px}}' +
       '.hsg-loader{position:fixed;inset:0;display:none;align-items:center;justify-content:center;' +
-      'flex-direction:column;gap:22px;background:#050505;z-index:30}' +
+      'flex-direction:column;gap:22px;background:#050505;z-index:6}' +
       '.hsg-loader.is-on{display:flex}' +
       '.hsg-loader-title{margin:0;font:400 clamp(36px,7vw,72px)/1.05 Italiana,Georgia,serif;color:#f5f2ec;' +
       'letter-spacing:.01em;text-align:center;max-width:90vw}' +
       '.hsg-spinner{width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.14);' +
       'border-top-color:#fff;animation:hsgspin .8s linear infinite}' +
       '@keyframes hsgspin{to{transform:rotate(360deg)}}' +
-      /* Stage under the gate/loader so ViewRoom splash never shows. */
-      '.hsg-stage{position:fixed;inset:0;display:none;background:#050505;z-index:0}' +
-      '.hsg-stage.is-on{display:block}' +
-      '.hsg-stage.is-live{z-index:5}' +
-      '.hsg-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#050505;display:block}' +
-      '.hsg-root{z-index:20}' +
       '.hsg-fallback{display:none;margin-top:28px;text-align:center;width:min(420px,90vw)}' +
       '.hsg-fallback.is-on{display:block}' +
       '.hsg-fallback a{color:#fff;font:600 13px Manrope,Arial,sans-serif}';
@@ -429,22 +423,6 @@ function handoffHostedShowroomGate(row) {
     var loaderTitle = loader.querySelector('.hsg-loader-title');
     if (loaderTitle) loaderTitle.textContent = title;
 
-    var stage = document.createElement('div');
-    stage.className = 'hsg-stage';
-    var frame = document.createElement('iframe');
-    frame.title = 'Recorrido virtual de ' + title;
-    frame.setAttribute('allowfullscreen', '');
-    frame.setAttribute(
-      'allow',
-      'fullscreen; autoplay; encrypted-media; xr-spatial-tracking; gyroscope; accelerometer'
-    );
-    frame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
-    frame.setAttribute('loading', 'eager');
-    frame.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#050505';
-    stage.appendChild(frame);
-
-    /* Stage first (under), then gate + loader on top — ViewRoom never visible until we lift cover. */
-    document.body.appendChild(stage);
     document.body.appendChild(root);
     document.body.appendChild(loader);
 
@@ -455,16 +433,11 @@ function handoffHostedShowroomGate(row) {
     if (openLink) openLink.href = tourReady ? (embedUrl || '#') : '/#demo';
 
     /*
-     * Never navigate away: ViewRoom runs in an iframe under our opaque cover.
-     * Cover lifts only after iframe onload + settle window (their #carga is gone by then).
+     * Covering ViewRoom in an iframe while it boots throttles their engine
+     * (slow anims / late buttons). We only keep our portada here; EXPLORAR
+     * goes top-level so the tour runs like opening ViewRoom directly.
+     * Hiding their splash without lag needs ViewRoom white-label / custom domain.
      */
-    var SETTLE_AFTER_LOAD_MS = 10000;
-    var SETTLE_MAX_MS = 28000;
-    var frameLoadAt = 0;
-    var frameStarted = false;
-    var tourStarted = false;
-    var revealed = false;
-
     function preconnectTour() {
       if (!embedUrl) return;
       try {
@@ -480,21 +453,8 @@ function handoffHostedShowroomGate(row) {
       } catch (_ePc) {}
     }
 
-    function stopChromeWatch() {
-      try {
-        if (moChrome) moChrome.disconnect();
-      } catch (_eMoStop) {}
-      moChrome = null;
-    }
-
-    function nudgeFrame() {
-      try { window.dispatchEvent(new Event('resize')); } catch (_eR) {}
-      try { if (frame && frame.focus) frame.focus(); } catch (_eF) {}
-    }
-
     function showFallback(msg) {
       loader.classList.remove('is-on');
-      stage.classList.remove('is-on', 'is-live');
       if (root) root.style.display = 'flex';
       if (fallback) fallback.classList.add('is-on');
       if (msg && fallback) {
@@ -509,71 +469,30 @@ function handoffHostedShowroomGate(row) {
       }
     }
 
-    function revealTour() {
-      if (revealed) return;
-      revealed = true;
-      loader.classList.remove('is-on');
-      if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
-      if (root && root.parentNode) root.parentNode.removeChild(root);
-      stage.classList.add('is-live');
-      stopChromeWatch();
-      requestAnimationFrame(function () {
-        nudgeFrame();
-        setTimeout(nudgeFrame, 150);
-        setTimeout(nudgeFrame, 700);
-      });
-    }
-
-    function tourIsStable() {
-      if (!frameLoadAt) return false;
-      return (Date.now() - frameLoadAt) >= SETTLE_AFTER_LOAD_MS;
-    }
-
-    function waitUntilStable(startedAt) {
-      if (revealed) return;
-      var waited = Date.now() - startedAt;
-      if (tourIsStable() || waited >= SETTLE_MAX_MS) {
-        revealTour();
-        return;
-      }
-      setTimeout(function () {
-        waitUntilStable(startedAt);
-      }, 200);
-    }
-
-    function ensureFrameLoading() {
-      if (!tourReady || !embedUrl || frameStarted) return;
-      frameStarted = true;
-      preconnectTour();
-      stage.classList.add('is-on');
-      frame.onload = function () {
-        frameLoadAt = Date.now();
-      };
-      try {
-        frame.src = embedUrl;
-      } catch (_eSrc) {
-        frameStarted = false;
-        showFallback('No se pudo cargar el showroom');
-      }
-    }
-
     function startTour() {
       if (!tourReady) return;
       if (!embedUrl) {
         showFallback('Falta la URL del showroom');
         return;
       }
-      if (tourStarted && revealed) return;
-      tourStarted = true;
       if (root) root.style.display = 'none';
       if (fallback) fallback.classList.remove('is-on');
       loader.classList.add('is-on');
-      ensureFrameLoading();
-      waitUntilStable(Date.now());
+      try {
+        sessionStorage.setItem(
+          'boxiesShowroomReturn',
+          isDemo ? '/#demo' : ('/' + String((row && row.slug) || '').replace(/^\/+/, ''))
+        );
+      } catch (_eRet) {}
+      try {
+        window.location.assign(embedUrl);
+      } catch (_eGo) {
+        loader.classList.remove('is-on');
+        showFallback('No se pudo abrir el showroom');
+      }
     }
 
-    /* Preload under the opaque gate so their splash runs while the visitor still sees us. */
-    if (tourReady) ensureFrameLoading();
+    if (tourReady) preconnectTour();
 
     if (startBtn) startBtn.addEventListener('click', startTour);
     if (openLink && tourReady) {
