@@ -136,6 +136,16 @@ body:not(.workspace-authenticated) #teamChatFloat,body:not(.workspace-authentica
 .chat-clients-inbox{display:flex;flex-direction:column;gap:8px}
 .chat-client-row{width:100%;text-align:left;background:#1c1c1c;border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:14px 16px;color:#eee;cursor:pointer;display:grid;gap:4px}
 .chat-client-row:hover,.chat-client-row.active{border-color:rgba(255,255,255,.28);background:#262626}
+.chat-client-row.is-unread{
+  border-color:rgba(72,210,130,.9)!important;
+  box-shadow:0 0 0 1px rgba(72,210,130,.45), inset 0 0 0 1px rgba(72,210,130,.18);
+  background:rgba(28,48,36,.55);
+}
+.chat-client-row.is-unread b{color:#eafff2}
+.chat-client-row .chat-unread-dot{
+  float:right;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
+  background:#2ecc71;color:#04140a;font:700 10px/18px Manrope,Arial,sans-serif;text-align:center
+}
 .chat-client-row b{font:600 14px Manrope,Arial,sans-serif}
 .chat-client-row small{color:rgba(255,255,255,.5);font-size:12px;line-height:1.4}
 .chat-client-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}

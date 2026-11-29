@@ -27,6 +27,7 @@
     dmPeerId: null,
     dmPeerName: '',
     dmMessages: [],
+    dmMeta: {}, // peerId -> { lastAt, lastBody, fromPeer }
     teamAccounts: [],
     awaitingPaymentsGate: false,
     clearedAt: { team: 0, clave: 0 } // per-account watermarks (ms)
@@ -36,6 +37,98 @@
     var ids = [String(a || ''), String(b || '')].filter(Boolean).sort();
     if (ids.length !== 2) return '';
     return 'dm:' + ids[0] + '|' + ids[1];
+  }
+
+  function peerFromDmThread(thread) {
+    var raw = String(thread || '');
+    if (raw.indexOf('dm:') !== 0) return null;
+    var parts = raw.slice(3).split('|');
+    if (parts.length !== 2) return null;
+    if (parts[0] === state.userId) return parts[1];
+    if (parts[1] === state.userId) return parts[0];
+    return null;
+  }
+
+  function dmSeenKey(peerId) {
+    return 'boxiesDmSeen:' + String(peerId || '');
+  }
+
+  function getDmSeenAt(peerId) {
+    var n = 0;
+    try { n = Number(localStorage.getItem(dmSeenKey(peerId)) || 0); } catch (e) {}
+    return n || 0;
+  }
+
+  function setDmSeenAt(peerId, ts) {
+    try { localStorage.setItem(dmSeenKey(peerId), String(ts || Date.now())); } catch (e) {}
+  }
+
+  function isDmUnread(peerId) {
+    var meta = state.dmMeta[peerId];
+    if (!meta || !meta.fromPeer || !meta.lastAt) return false;
+    return Number(meta.lastAt) > getDmSeenAt(peerId);
+  }
+
+  function countDmUnreadPeers() {
+    var n = 0;
+    Object.keys(state.dmMeta || {}).forEach(function (id) {
+      if (isDmUnread(id)) n += 1;
+    });
+    return n;
+  }
+
+  function markDmRead(peerId) {
+    if (!peerId) return;
+    var meta = state.dmMeta[peerId];
+    var last = meta && meta.lastAt ? Number(meta.lastAt) : Date.now();
+    if (state.dmMessages && state.dmMessages.length) {
+      last = state.dmMessages.reduce(function (max, m) {
+        var t = new Date(m.created_at).getTime();
+        return t > max ? t : max;
+      }, last);
+    }
+    setDmSeenAt(peerId, last || Date.now());
+    updateBadge();
+  }
+
+  async function syncDmActivity() {
+    var client = getClient();
+    if (!client || !state.userId) return;
+    try {
+      var result = await client
+        .from('panel_team_messages')
+        .select('thread,sender_id,sender_name,body,created_at')
+        .like('thread', 'dm:%')
+        .order('created_at', { ascending: false })
+        .limit(120);
+      if (result.error) throw result.error;
+      var next = {};
+      (result.data || []).forEach(function (m) {
+        var peerId = peerFromDmThread(m.thread);
+        if (!peerId || next[peerId]) return;
+        var t = new Date(m.created_at).getTime() || 0;
+        next[peerId] = {
+          lastAt: t,
+          lastBody: m.body || '',
+          fromPeer: String(m.sender_id || '') === String(peerId),
+          peerName: m.sender_id === peerId ? (m.sender_name || '') : ''
+        };
+      });
+      state.dmMeta = next;
+      /* Asegura que quien escribió aparezca en la lista Privados */
+      Object.keys(next).forEach(function (peerId) {
+        var exists = (state.teamPeers || []).some(function (p) { return p.id === peerId; });
+        if (exists) return;
+        state.teamPeers.push({
+          id: peerId,
+          name: next[peerId].peerName || 'Equipo',
+          rol: '',
+          email: ''
+        });
+      });
+    } catch (err) {
+      console.warn('[TeamChat] dm activity', err);
+    }
   }
 
   function hidePaymentsGate() {
@@ -249,10 +342,12 @@
     var team = $('teamChatUnread');
     var clave = $('claveChatUnread');
     var clients = $('clientsChatUnread');
+    var privados = $('privadosChatUnread');
     var teamN = countUnread('team');
     var claveN = countUnread('clave');
-    var clientsN = Object.keys(state.clientContacts || {}).length ? 0 : 0;
-    var total = teamN + claveN + clientsN;
+    var dmN = countDmUnreadPeers();
+    var clientsN = 0;
+    var total = teamN + claveN + dmN + clientsN;
 
     if (badge) {
       badge.textContent = total > 99 ? '99+' : String(total);
@@ -265,6 +360,10 @@
     if (clave) {
       clave.textContent = String(claveN);
       clave.style.display = claveN ? 'inline-block' : 'none';
+    }
+    if (privados) {
+      privados.textContent = String(dmN);
+      privados.style.display = dmN ? 'inline-block' : 'none';
     }
     if (clients) clients.style.display = 'none';
     updateClaveBadges(claveN);
@@ -435,7 +534,14 @@
   function renderPrivadosInbox() {
     var box = $('teamChatMessages');
     if (!box) return;
-    var peers = state.teamPeers || [];
+    var peers = (state.teamPeers || []).slice().sort(function (a, b) {
+      var ua = isDmUnread(a.id) ? 1 : 0;
+      var ub = isDmUnread(b.id) ? 1 : 0;
+      if (ua !== ub) return ub - ua;
+      var ta = (state.dmMeta[a.id] && state.dmMeta[a.id].lastAt) || 0;
+      var tb = (state.dmMeta[b.id] && state.dmMeta[b.id].lastAt) || 0;
+      return tb - ta;
+    });
     if (!peers.length) {
       box.innerHTML = '<p class="desc">No hay otras cuentas de equipo. El admin puede crearlas en Cuentas.</p>';
       return;
@@ -443,12 +549,20 @@
     box.innerHTML =
       '<div class="chat-clients-inbox">' +
       peers.map(function (p) {
+        var unread = isDmUnread(p.id);
+        var meta = state.dmMeta[p.id] || {};
         var active = state.activeView === 'dm' && state.dmPeerId === p.id ? ' active' : '';
+        var unreadCls = unread ? ' is-unread' : '';
+        var preview = meta.lastBody
+          ? meta.lastBody
+          : ((p.rol || '') + (p.email ? ' · ' + p.email : '') || 'Abrir conversación');
+        var dot = unread ? '<span class="chat-unread-dot" aria-label="Sin leer">1</span>' : '';
         return (
-          '<button type="button" class="chat-client-row' + active + '" data-open-dm="' +
+          '<button type="button" class="chat-client-row' + active + unreadCls + '" data-open-dm="' +
             escapeHtml(p.id) + '" data-peer-name="' + escapeHtml(p.name || 'Equipo') + '">' +
+            dot +
             '<b>' + escapeHtml(p.name || 'Equipo') + '</b>' +
-            '<small>' + escapeHtml((p.rol || '') + (p.email ? ' · ' + p.email : '')) + '</small>' +
+            '<small>' + escapeHtml(preview) + '</small>' +
           '</button>'
         );
       }).join('') +
@@ -707,7 +821,10 @@
     hideInvitePanel();
     render();
     openChatPopup();
-    loadTeamPeers().then(function () { render(); });
+    Promise.all([loadTeamPeers(), syncDmActivity()]).then(function () {
+      render();
+      updateBadge();
+    });
   }
 
   async function fetchDmMessages(peerId) {
@@ -737,6 +854,7 @@
       state.dmMessages = [];
       console.warn('[TeamChat] dm', e);
     }
+    markDmRead(peerId);
     render();
     openChatPopup();
     setTimeout(function () {
@@ -968,11 +1086,19 @@
       await loadClears();
       state.messages = await fetchMessages();
       await syncClientThreadsFromDb();
+      await syncDmActivity();
       if (state.activeView === 'client' && state.clientId) {
         try { state.clientMessages = await fetchClientMessages(state.clientId); } catch (e) {}
       }
+      if (state.activeView === 'dm' && state.dmPeerId) {
+        try {
+          state.dmMessages = await fetchDmMessages(state.dmPeerId);
+          markDmRead(state.dmPeerId);
+        } catch (eDm) {}
+      }
       state.ready = true;
       render();
+      updateBadge();
       injectClaveInMemberList();
     } catch (err) {
       var box = $('teamChatMessages');
@@ -993,6 +1119,14 @@
           filter: 'thread=eq.team'
         }, function () {
           reload();
+        })
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'panel_team_messages'
+        }, function (payload) {
+          var thread = payload && payload.new && payload.new.thread;
+          if (String(thread || '').indexOf('dm:') === 0) reload();
         })
         .subscribe();
     } catch (e) {
