@@ -383,12 +383,15 @@ function handoffHostedShowroomGate(row) {
       '.hsg-explore{min-width:132px;padding:15px 17px;margin-top:32px}' +
       '.hsg-back{width:48px;height:48px;left:20px;bottom:20px}}' +
       '.hsg-loader{position:fixed;inset:0;display:none;align-items:center;justify-content:center;' +
-      'flex-direction:column;gap:18px;background:#050505;z-index:6}' +
+      'flex-direction:column;gap:22px;background:#050505;z-index:6}' +
       '.hsg-loader.is-on{display:flex}' +
-      '.hsg-spinner{width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.15);' +
+      '.hsg-loader-title{margin:0;font:400 clamp(36px,7vw,72px)/1.05 Italiana,Georgia,serif;color:#f5f2ec;' +
+      'letter-spacing:.01em;text-align:center;max-width:90vw}' +
+      '.hsg-spinner{width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.14);' +
       'border-top-color:#fff;animation:hsgspin .8s linear infinite}' +
       '@keyframes hsgspin{to{transform:rotate(360deg)}}' +
-      '.hsg-loader p{margin:0;color:rgba(255,255,255,.55);font:500 13px/1.4 Manrope,Arial,sans-serif}' +
+      '.hsg-warm{position:fixed;width:100vw;height:100vh;left:-10000px;top:0;opacity:0;' +
+      'pointer-events:none;border:0;visibility:hidden}' +
       '.hsg-fallback{display:none;margin-top:28px;text-align:center;width:min(420px,90vw)}' +
       '.hsg-fallback.is-on{display:block}' +
       '.hsg-fallback a{color:#fff;font:600 13px Manrope,Arial,sans-serif}';
@@ -398,7 +401,7 @@ function handoffHostedShowroomGate(row) {
     root.className = 'hsg-root';
     root.innerHTML =
       '<div class="hsg-inner">' +
-        '<p class="hsg-eyebrow">' + (isDemo ? '360PREVENTA · SHOWROOM VIRTUAL' : 'SHOWROOM VIRTUAL') + '</p>' +
+        '<p class="hsg-eyebrow">SHOWROOM VIRTUAL</p>' +
         '<h1 class="hsg-title"></h1>' +
         (tourReady
           ? '<button type="button" class="hsg-explore" id="hsgStart">EXPLORAR</button>'
@@ -414,9 +417,14 @@ function handoffHostedShowroomGate(row) {
         : '');
     root.querySelector('.hsg-title').textContent = title;
 
+    /* One name only — same title into the handoff cover (no ViewRoom / 360Preventa copy). */
     var loader = document.createElement('div');
     loader.className = 'hsg-loader';
-    loader.innerHTML = '<div class="hsg-spinner" aria-hidden="true"></div><p>Cargando showroom…</p>';
+    loader.innerHTML =
+      '<p class="hsg-loader-title"></p>' +
+      '<div class="hsg-spinner" aria-hidden="true"></div>';
+    var loaderTitle = loader.querySelector('.hsg-loader-title');
+    if (loaderTitle) loaderTitle.textContent = title;
 
     document.body.appendChild(root);
     document.body.appendChild(loader);
@@ -428,9 +436,72 @@ function handoffHostedShowroomGate(row) {
     if (openLink) openLink.href = tourReady ? (embedUrl || '#') : '/#demo';
 
     /*
-     * ViewRoom in a cross-origin iframe adds ~3s stalls after each animation.
-     * Top-level navigation matches opening the tour directly (same performance).
+     * Performance needs top-level ViewRoom (iframe stalls ~3s after anims).
+     * Brand continuity: cover with the project name while we warm their assets
+     * in a hidden iframe, then navigate so the second paint skips most of their splash.
      */
+    var warmFrame = null;
+    var warmLoaded = false;
+    var warmReady = false;
+    var WARM_AFTER_LOAD_MS = 4800;
+    var WARM_MAX_WAIT_MS = 12000;
+
+    function preconnectTour() {
+      if (!embedUrl) return;
+      try {
+        var origin = new URL(embedUrl, window.location.href).origin;
+        if (!origin || origin === 'null') return;
+        ['preconnect', 'dns-prefetch'].forEach(function (rel) {
+          var link = document.createElement('link');
+          link.rel = rel;
+          link.href = origin;
+          if (rel === 'preconnect') link.crossOrigin = 'anonymous';
+          document.head.appendChild(link);
+        });
+      } catch (_ePc) {}
+    }
+
+    function beginWarm() {
+      if (!tourReady || !embedUrl || warmFrame) return;
+      preconnectTour();
+      warmFrame = document.createElement('iframe');
+      warmFrame.className = 'hsg-warm';
+      warmFrame.title = 'Precarga';
+      warmFrame.setAttribute('aria-hidden', 'true');
+      warmFrame.tabIndex = -1;
+      warmFrame.setAttribute(
+        'allow',
+        'fullscreen; autoplay; encrypted-media; xr-spatial-tracking; gyroscope; accelerometer'
+      );
+      warmFrame.onload = function () {
+        warmLoaded = true;
+        setTimeout(function () {
+          warmReady = true;
+        }, WARM_AFTER_LOAD_MS);
+      };
+      try {
+        warmFrame.src = embedUrl;
+        document.body.appendChild(warmFrame);
+      } catch (_eWarm) {
+        warmFrame = null;
+      }
+    }
+
+    function goTopLevel() {
+      try {
+        sessionStorage.setItem(
+          'boxiesShowroomReturn',
+          isDemo ? '/#demo' : ('/' + String((row && row.slug) || '').replace(/^\/+/, ''))
+        );
+      } catch (_eRet) {}
+      try {
+        window.location.assign(embedUrl);
+      } catch (_eGo) {
+        loader.classList.remove('is-on');
+        showFallback('No se pudo abrir el showroom');
+      }
+    }
+
     function showFallback(msg) {
       loader.classList.remove('is-on');
       if (root) root.style.display = 'flex';
@@ -456,19 +527,20 @@ function handoffHostedShowroomGate(row) {
       if (root) root.style.display = 'none';
       if (fallback) fallback.classList.remove('is-on');
       loader.classList.add('is-on');
-      try {
-        sessionStorage.setItem(
-          'boxiesShowroomReturn',
-          isDemo ? '/#demo' : ('/' + String((row && row.slug) || '').replace(/^\/+/, ''))
-        );
-      } catch (_eRet) {}
-      try {
-        window.location.assign(embedUrl);
-      } catch (_eGo) {
-        loader.classList.remove('is-on');
-        showFallback('No se pudo abrir el showroom');
-      }
+      beginWarm();
+
+      var startedAt = Date.now();
+      (function waitWarm() {
+        var waited = Date.now() - startedAt;
+        if (warmReady || waited >= WARM_MAX_WAIT_MS || (!warmFrame && waited > 400)) {
+          goTopLevel();
+          return;
+        }
+        setTimeout(waitWarm, 120);
+      })();
     }
+
+    if (tourReady) beginWarm();
 
     if (startBtn) startBtn.addEventListener('click', startTour);
     if (openLink && tourReady) {
