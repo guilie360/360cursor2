@@ -334,11 +334,17 @@ body.scroll-story-active:not(.scroll-story-reveal) .scroll-stage-inner{
 .showrooms{display:grid;grid-template-columns:1fr;gap:10px}
 .final-footer{
   position:absolute;bottom:calc(var(--float-bottom, 24px) + 52px);left:50%;
-  width:auto;max-width:58vw;transform:translateX(-50%);
-  display:flex;justify-content:center;gap:15px;text-align:center;
+  width:auto;max-width:90vw;transform:translateX(-50%);
+  display:flex;justify-content:center;align-items:center;gap:10px;text-align:center;
   color:rgba(255,255,255,.22);font-size:7px;letter-spacing:1.6px;
   pointer-events:none;
 }
+.final-footer a{
+  pointer-events:auto;
+  color:rgba(255,255,255,.28);
+  text-decoration:none;
+}
+.final-footer a:hover{color:rgba(255,255,255,.55)}
 /* CTA comercial: desktop abajo-derecha; móvil abajo-centro (sobre el ©) */
 .final-quote-cta{
   position:absolute;

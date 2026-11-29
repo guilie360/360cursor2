@@ -54,11 +54,11 @@ var AuthRedirects = (function () {
   }
 
   function terminos() {
-    return withProyecto(origin() + '/index.html#terminos');
+    return withProyecto(origin() + '/privacidad#condiciones');
   }
 
   function privacidad() {
-    return withProyecto(origin() + '/index.html#privacidad');
+    return withProyecto(origin() + '/privacidad');
   }
 
   function adminBuilder() {

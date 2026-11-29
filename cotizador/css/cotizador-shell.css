@@ -705,10 +705,40 @@ body.cotizador-app #pathChooser .path-chooser-help-link:focus-visible{
   border-bottom-color:rgba(214,210,204,.28);
   outline:none;
 }
+body.cotizador-app #pathChooser .path-chooser-legal{
+  grid-column:1 / -1;
+  margin:2px 0 0;
+  padding:0 8px 2px;
+  text-align:center;
+  color:rgba(214,210,204,.28);
+  font-size:10px;
+  letter-spacing:.04em;
+}
+body.cotizador-app #pathChooser .path-chooser-legal a{
+  color:rgba(214,210,204,.38);
+  text-decoration:none;
+}
+body.cotizador-app #pathChooser .path-chooser-legal a:hover,
+body.cotizador-app #pathChooser .path-chooser-legal a:focus-visible{
+  color:rgba(214,210,204,.7);
+  outline:none;
+}
+body.cotizador-app .quote-pay-legal a{
+  color:rgba(214,210,204,.55);
+  text-decoration:none;
+  border-bottom:1px solid rgba(214,210,204,.18);
+}
+body.cotizador-app .quote-pay-legal a:hover{
+  color:rgba(214,210,204,.85);
+}
 @media (max-width:850px){
   body.cotizador-app #pathChooser .path-chooser-help{
     margin-top:4px;
-    padding-bottom:4px;
+    padding-bottom:0;
+  }
+  body.cotizador-app #pathChooser .path-chooser-legal{
+    margin-top:8px;
+    padding-bottom:6px;
   }
 }
 /*
