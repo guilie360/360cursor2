@@ -316,7 +316,7 @@ function portalIsAdmin(){
  return rol==='admin'||rol==='super_admin'||!!window.BoxiesTeamChat?.isAdmin?.();
 }
 function portalModuleLocked(key){
- if(key==='database') return !portalIsAdmin();
+ if(key==='database'||key==='showrooms') return !portalIsAdmin();
  return PORTAL_LOCKED_PAGES.has(key);
 }
 function showPortalLockedToast(msg){
@@ -1094,6 +1094,7 @@ const portalPages={
  payments:{title:'Pagos',intro:'Cotizaciones (pipeline) y Contabilidad (ingresos reales).',body:`<div id="panelPaymentsRoot" class="panel-payments" data-payments-root="1"><div class="portal-note">Cargando…</div></div>`},
  contracts:{title:'Contratos',intro:'Prepara contratos desde los datos del proyecto para evitar introducir la información dos veces.',body:`<div class="portal-note">Flujo previsto: seleccionar proyecto → completar datos fiscales faltantes → generar documento desde plantilla → revisión → firma.</div><div class="portal-form"><label>Proyecto<select><option>Seleccionar proyecto…</option><option>Miralago</option><option>Apartamento Centro</option><option>Co-living Norte</option></select></label><label>Plantilla<select><option>Contrato de servicios</option><option>Acuerdo de confidencialidad</option></select></label><label>Razón social<input placeholder="Se completará desde el proyecto"></label><label>Documento fiscal<input placeholder="NIF / CIF / NIT"></label></div><button class="btn primary" data-demo="contracts">Preparar contrato</button><p class="desc">La generación automática requiere cargar la plantilla contractual aprobada.</p>`},
  database:{title:'Base de datos',intro:'',body:`<div id="panelDatabaseRoot" class="panel-database" data-database-root="1"></div>`},
+ showrooms:{title:'Showrooms',intro:'',body:`<div id="panelHostedShowroomsRoot" class="panel-hosted-showrooms" data-hosted-showrooms-root="1"></div>`},
  tasks:{title:'Tareas',intro:'El tablero es común para coordinar el equipo. Cada integrante puede filtrar sus asignaciones; los permisos finales se aplicarán por rol.',body:`<div class="portal-toolbar"><button class="btn primary" id="newTaskBtn">＋ Nueva tarea</button><button class="btn" id="toggleArchivedTasks" type="button">Ver archivadas</button><select id="taskOwner"><option value="">Todos los responsables</option><option>Diseño</option><option>Marketing</option><option>Hunter</option></select><select id="taskProject"><option value="">Todos los proyectos</option><option>Miralago</option><option>Apartamento Centro</option><option>Co-living Norte</option></select><select id="taskPriority"><option value="">Todas las prioridades</option><option>Alta</option><option>Media</option><option>Baja</option></select><input id="taskDue" type="date" aria-label="Filtrar por fecha límite"></div><div id="taskCreateForm" class="portal-files-panel portal-hidden"><div class="portal-form"><label>Tarea<input id="newTaskTitle" placeholder="Descripción de la tarea"></label><label>Proyecto<select id="newTaskProject"><option>Miralago</option><option>Apartamento Centro</option><option>Co-living Norte</option></select></label><label>Responsable<select id="newTaskOwner"><option>Diseño</option><option>Marketing</option><option>Hunter</option></select></label><label>Prioridad<select id="newTaskPriority"><option>Media</option><option>Alta</option><option>Baja</option></select></label><label>Fecha límite<input id="newTaskDate" type="date"></label></div><button class="btn primary" id="saveTaskBtn">Guardar tarea (demo)</button></div><div class="kanban" id="taskBoard"></div><div class="portal-note">Las tareas se muestran a nivel de equipo. El filtro “responsable” permite consultar la carga individual. En producción, cada persona verá y actualizará sus tareas según sus permisos.</div>`},
  hunt:{title:'Hunt',intro:'Centro de captación y crecimiento comercial.',body:`<div class="profile-accordion-list">
  <details class="profile-accordion"><summary><span>Ads</span><span class="accordion-chevron">＋</span></summary><div class="profile-accordion-content"><div class="portal-dashboard-kpis"><div class="portal-kpi"><small>Plataformas</small><strong>Google + Meta</strong><span class="kpi-trend">Conexión pendiente</span></div><div class="portal-kpi"><small>Campañas activas</small><strong>—</strong><span class="kpi-trend">Esperando conexión</span></div><div class="portal-kpi"><small>Inversión</small><strong>—</strong><span class="kpi-trend">Sin datos sincronizados</span></div><div class="portal-kpi"><small>Leads</small><strong>—</strong><span class="kpi-trend">Sin datos sincronizados</span></div></div><h3>Plataformas publicitarias</h3><div class="portal-list"><div class="portal-list-item"><b>Google Ads</b><span class="status-pill">Pendiente de conectar API</span></div><div class="portal-list-item"><b>Meta Ads · Facebook e Instagram</b><span class="status-pill">Pendiente de conectar API</span></div></div><h3>Contenido Ads</h3><p class="desc">Carpeta para almacenar y compartir los vídeos, creatividades y materiales que se prepararán para los anuncios.</p><div class="portal-files-panel"><div class="file-folder"><b>▰ Contenido Ads</b><span class="muted">Drive compartido · vídeos · imágenes · copys</span></div><label class="field">Enlace de la carpeta de Google Drive<input id="adsDriveUrl" type="url" placeholder="Pega aquí el enlace de la carpeta"></label><div style="display:flex;gap:9px;flex-wrap:wrap"><button class="btn" id="saveAdsDrive" type="button">Guardar enlace</button><button class="btn primary" id="openAdsDrive" type="button">Abrir Contenido Ads ↗</button></div><small class="muted" id="adsDriveStatus">El enlace se guarda localmente por ahora. La integración con Drive queda pendiente.</small></div>
@@ -1282,7 +1283,11 @@ function openEmbeddedQuote(){
 
 function portalOpenPage(key){
  if(portalModuleLocked(key)){
-  showPortalLockedToast(key==='database'?'Solo admin puede abrir Base de datos':'Acceso bloqueado temporalmente');
+  showPortalLockedToast(
+   key==='database'?'Solo admin puede abrir Base de datos'
+   :key==='showrooms'?'Solo admin puede abrir Showrooms'
+   :'Acceso bloqueado temporalmente'
+  );
   return;
  }
  if(key==='payments' && !window.boxiesPaymentsUnlocked){
@@ -1327,6 +1332,9 @@ function portalOpenPage(key){
  }
  if(key==='database'){
   try{ window.PanelDatabase?.mount?.($('portalSubpage')); }catch(eDb){ console.warn('[Base de datos]', eDb); }
+ }
+ if(key==='showrooms'){
+  try{ window.PanelHostedShowrooms?.mount?.($('portalSubpage')); }catch(eHs){ console.warn('[Showrooms]', eHs); }
  }
  if(key==='hunt'){const input=document.getElementById('adsDriveUrl');try{input.value=localStorage.getItem('boxiesAdsDriveUrl')||'';}catch(e){}}
  if(key==='library'){const input=document.getElementById('libraryDriveUrl');try{input.value=localStorage.getItem('boxiesLibraryDriveUrl')||'';}catch(e){}}

@@ -1,0 +1,364 @@
+/**
+ * Panel admin — Showrooms hospedados (ViewRoom en 360preventa.com/{slug}).
+ */
+(function () {
+  var state = { items: [], editingId: null };
+
+  function $(id) { return document.getElementById(id); }
+
+  function escapeHtml(v) {
+    return String(v || '').replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function getClient() {
+    try {
+      if (window.PlatformAuth && typeof window.PlatformAuth.getClient === 'function') {
+        return window.PlatformAuth.getClient();
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function isAdmin() {
+    var rol = '';
+    try {
+      rol = String(document.body.dataset.panelRole || sessionStorage.getItem('boxiesPanelRole') || '').toLowerCase();
+    } catch (e) {}
+    return rol === 'admin' || rol === 'super_admin' ||
+      !!(window.BoxiesTeamChat && window.BoxiesTeamChat.isAdmin && window.BoxiesTeamChat.isAdmin());
+  }
+
+  function slugify(raw) {
+    return String(raw || '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64);
+  }
+
+  function publicUrl(slug) {
+    return 'https://360preventa.com/' + String(slug || '').replace(/^\/+/, '');
+  }
+
+  function setStatus(msg, isError) {
+    var el = $('hostedShowroomStatus');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.classList.toggle('is-error', !!isError);
+  }
+
+  async function loadItems() {
+    var client = getClient();
+    if (!client) throw new Error('Sin sesión');
+    var result = await client
+      .from('panel_hosted_showrooms')
+      .select('id,title,slug,embed_url,kind,published,updated_at,created_at')
+      .order('updated_at', { ascending: false });
+    if (result.error) throw new Error(result.error.message || 'No se pudo cargar');
+    state.items = result.data || [];
+  }
+
+  async function checkSlug(slug, excludeId) {
+    var client = getClient();
+    if (!client) throw new Error('Sin sesión');
+    var result = await client.rpc('panel_hosted_showroom_slug_available', {
+      p_slug: slug,
+      p_exclude_id: excludeId || null
+    });
+    if (result.error) throw new Error(result.error.message || 'No se pudo validar el slug');
+    return result.data || { available: false, reason: 'error' };
+  }
+
+  function reasonLabel(reason) {
+    if (reason === 'reserved') return 'Slug reservado por el sistema';
+    if (reason === 'hosted') return 'Ya existe otro showroom hospedado con ese slug';
+    if (reason === 'boxies') return 'Ese slug ya lo usa un proyecto BOXIES';
+    if (reason === 'invalid') return 'Slug inválido (usa letras, números y guiones)';
+    return 'Slug no disponible';
+  }
+
+  function fillForm(item) {
+    state.editingId = item ? item.id : null;
+    var title = $('hostedShowroomTitle');
+    var slug = $('hostedShowroomSlug');
+    var url = $('hostedShowroomUrl');
+    var kind = $('hostedShowroomKind');
+    var published = $('hostedShowroomPublished');
+    var formTitle = $('hostedShowroomFormTitle');
+    if (formTitle) formTitle.textContent = item ? 'Editar showroom' : 'Nuevo showroom';
+    if (title) title.value = item ? (item.title || '') : '';
+    if (slug) slug.value = item ? (item.slug || '') : '';
+    if (url) url.value = item ? (item.embed_url || '') : '';
+    if (kind) kind.value = item ? (item.kind || 'showroom') : 'showroom';
+    if (published) published.checked = !!(item && item.published);
+    updatePreview();
+    setStatus('');
+  }
+
+  function updatePreview() {
+    var slug = ($('hostedShowroomSlug') && $('hostedShowroomSlug').value.trim()) || '';
+    var preview = $('hostedShowroomPreview');
+    if (!preview) return;
+    if (!slug) {
+      preview.textContent = 'https://360preventa.com/…';
+      return;
+    }
+    preview.textContent = publicUrl(slug);
+  }
+
+  function renderList() {
+    var box = $('hostedShowroomList');
+    if (!box) return;
+    var items = state.items || [];
+    if (!items.length) {
+      box.innerHTML = '<p class="desc">Todavía no hay showrooms hospedados. Crea el primero con un slug limpio.</p>';
+      return;
+    }
+    box.innerHTML = items.map(function (it) {
+      var link = publicUrl(it.slug);
+      return (
+        '<article class="hosted-showroom-card' + (it.published ? ' is-on' : '') + '">' +
+          '<div class="hosted-showroom-card__main">' +
+            '<b>' + escapeHtml(it.title || 'Sin título') + '</b>' +
+            '<small>' +
+              escapeHtml(it.kind || 'showroom') +
+              (it.published ? ' · publicado' : ' · borrador') +
+              ' · <a href="' + escapeHtml(link) + '" target="_blank" rel="noopener">' +
+                escapeHtml(link) +
+              '</a>' +
+            '</small>' +
+          '</div>' +
+          '<div class="hosted-showroom-card__actions">' +
+            '<button type="button" class="btn" data-hosted-copy="' + escapeHtml(link) + '">Copiar</button>' +
+            '<button type="button" class="btn" data-hosted-edit="' + escapeHtml(it.id) + '">Editar</button>' +
+            '<button type="button" class="btn" data-hosted-delete="' + escapeHtml(it.id) + '">Borrar</button>' +
+          '</div>' +
+        '</article>'
+      );
+    }).join('');
+  }
+
+  async function saveForm(e) {
+    if (e) e.preventDefault();
+    var client = getClient();
+    if (!client) {
+      setStatus('Sin sesión admin', true);
+      return;
+    }
+    var title = ($('hostedShowroomTitle') && $('hostedShowroomTitle').value.trim()) || '';
+    var slug = slugify(($('hostedShowroomSlug') && $('hostedShowroomSlug').value) || '');
+    var embedUrl = ($('hostedShowroomUrl') && $('hostedShowroomUrl').value.trim()) || '';
+    var kind = ($('hostedShowroomKind') && $('hostedShowroomKind').value) || 'showroom';
+    var published = !!($('hostedShowroomPublished') && $('hostedShowroomPublished').checked);
+    if ($('hostedShowroomSlug')) $('hostedShowroomSlug').value = slug;
+    updatePreview();
+
+    if (!title) {
+      setStatus('Pon un nombre de proyecto', true);
+      return;
+    }
+    if (!slug) {
+      setStatus('Pon un slug válido', true);
+      return;
+    }
+    if (!/^https?:\/\//i.test(embedUrl)) {
+      setStatus('La URL de ViewRoom debe empezar por https://', true);
+      return;
+    }
+
+    try {
+      setStatus('Validando slug…');
+      var avail = await checkSlug(slug, state.editingId);
+      if (!avail.available) {
+        setStatus(reasonLabel(avail.reason), true);
+        return;
+      }
+
+      var session = await client.auth.getSession();
+      var uid = session && session.data && session.data.session && session.data.session.user &&
+        session.data.session.user.id;
+      var payload = {
+        title: title,
+        slug: slug,
+        embed_url: embedUrl,
+        kind: kind === 'demo' ? 'demo' : 'showroom',
+        published: published
+      };
+
+      setStatus('Guardando…');
+      var result;
+      if (state.editingId) {
+        result = await client
+          .from('panel_hosted_showrooms')
+          .update(payload)
+          .eq('id', state.editingId)
+          .select('*')
+          .single();
+      } else {
+        payload.created_by = uid || null;
+        result = await client
+          .from('panel_hosted_showrooms')
+          .insert(payload)
+          .select('*')
+          .single();
+      }
+      if (result.error) throw new Error(result.error.message || 'No se pudo guardar');
+      await loadItems();
+      renderList();
+      fillForm(null);
+      setStatus('Guardado. Link: ' + publicUrl(slug));
+    } catch (err) {
+      setStatus(err.message || 'Error al guardar', true);
+    }
+  }
+
+  async function removeItem(id) {
+    if (!id) return;
+    if (!window.confirm('¿Borrar este showroom hospedado? El slug quedará libre.')) return;
+    var client = getClient();
+    if (!client) return;
+    try {
+      var result = await client.from('panel_hosted_showrooms').delete().eq('id', id);
+      if (result.error) throw new Error(result.error.message || 'No se pudo borrar');
+      if (state.editingId === id) fillForm(null);
+      await loadItems();
+      renderList();
+      setStatus('Eliminado');
+    } catch (err) {
+      setStatus(err.message || 'Error al borrar', true);
+    }
+  }
+
+  function bind(root) {
+    if (!root || root.dataset.hostedBound === '1') return;
+    root.dataset.hostedBound = '1';
+    var form = $('hostedShowroomForm');
+    if (form) form.addEventListener('submit', saveForm);
+    var slug = $('hostedShowroomSlug');
+    if (slug) {
+      slug.addEventListener('input', function () {
+        slug.value = slugify(slug.value);
+        updatePreview();
+      });
+      slug.addEventListener('blur', async function () {
+        var s = slugify(slug.value);
+        slug.value = s;
+        updatePreview();
+        if (!s) return;
+        try {
+          var avail = await checkSlug(s, state.editingId);
+          if (!avail.available) setStatus(reasonLabel(avail.reason), true);
+          else setStatus('Slug disponible');
+        } catch (e) {}
+      });
+    }
+    var title = $('hostedShowroomTitle');
+    if (title) {
+      title.addEventListener('blur', function () {
+        if (slug && !slug.value.trim() && title.value.trim()) {
+          slug.value = slugify(title.value);
+          updatePreview();
+        }
+      });
+    }
+    var reset = $('hostedShowroomReset');
+    if (reset) reset.addEventListener('click', function () { fillForm(null); });
+    var list = $('hostedShowroomList');
+    if (list) {
+      list.addEventListener('click', async function (e) {
+        var copy = e.target.closest('[data-hosted-copy]');
+        if (copy) {
+          e.preventDefault();
+          var link = copy.getAttribute('data-hosted-copy') || '';
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(link);
+            }
+            setStatus('Link copiado');
+          } catch (err) {
+            setStatus(link);
+          }
+          return;
+        }
+        var edit = e.target.closest('[data-hosted-edit]');
+        if (edit) {
+          e.preventDefault();
+          var id = edit.getAttribute('data-hosted-edit');
+          var item = (state.items || []).find(function (x) { return x.id === id; });
+          if (item) fillForm(item);
+          return;
+        }
+        var del = e.target.closest('[data-hosted-delete]');
+        if (del) {
+          e.preventDefault();
+          await removeItem(del.getAttribute('data-hosted-delete'));
+        }
+      });
+    }
+  }
+
+  function mount(root) {
+    if (!root) return;
+    if (!isAdmin()) {
+      root.innerHTML = '<p class="desc">Solo admin puede gestionar showrooms hospedados.</p>';
+      return;
+    }
+    root.innerHTML =
+      '<div class="hosted-showrooms">' +
+        '<p class="desc">Publica un slug limpio en 360preventa.com/{slug}. El visitante ve una portada oscura, pulsa Iniciar y carga el ViewRoom embebido.</p>' +
+        '<form id="hostedShowroomForm" class="hosted-showroom-form" autocomplete="off">' +
+          '<h3 id="hostedShowroomFormTitle">Nuevo showroom</h3>' +
+          '<div class="field"><label for="hostedShowroomTitle">Nombre del proyecto</label>' +
+            '<input id="hostedShowroomTitle" required maxlength="160" placeholder="Proyecto 1"></div>' +
+          '<div class="field"><label for="hostedShowroomSlug">Slug (URL)</label>' +
+            '<input id="hostedShowroomSlug" required maxlength="64" placeholder="proyecto1" pattern="[a-z0-9]+(?:-[a-z0-9]+)*">' +
+            '<small id="hostedShowroomPreview" class="muted">https://360preventa.com/…</small></div>' +
+          '<div class="field"><label for="hostedShowroomUrl">URL ViewRoom</label>' +
+            '<input id="hostedShowroomUrl" type="url" required maxlength="2000" placeholder="https://….viewroom3d.com/…"></div>' +
+          '<div class="field"><label for="hostedShowroomKind">Tipo</label>' +
+            '<select id="hostedShowroomKind">' +
+              '<option value="showroom">Showroom</option>' +
+              '<option value="demo">Demo</option>' +
+            '</select></div>' +
+          '<label class="choice"><input type="checkbox" id="hostedShowroomPublished"><span>Publicado</span></label>' +
+          '<div class="actions summary-actions">' +
+            '<button class="btn primary" type="submit">Guardar</button>' +
+            '<button class="btn" type="button" id="hostedShowroomReset">Nuevo</button>' +
+          '</div>' +
+          '<p class="desc" id="hostedShowroomStatus" aria-live="polite"></p>' +
+        '</form>' +
+        '<div id="hostedShowroomList" class="hosted-showroom-list"></div>' +
+      '</div>';
+    bind(root);
+    fillForm(null);
+    loadItems().then(renderList).catch(function (err) {
+      setStatus(err.message || 'No se pudo cargar', true);
+    });
+  }
+
+  function unlockCard() {
+    var card = document.querySelector('[data-page="showrooms"]');
+    if (!card) return;
+    if (isAdmin()) {
+      card.classList.remove('portal-card--locked', 'portal-card--secondary');
+      card.classList.add('portal-card--primary');
+      card.removeAttribute('data-portal-locked');
+      card.removeAttribute('aria-disabled');
+      var badge = card.querySelector('.portal-lock-badge');
+      if (badge) badge.remove();
+    }
+  }
+
+  window.PanelHostedShowrooms = {
+    mount: mount,
+    unlockForAdmin: unlockCard
+  };
+
+  document.addEventListener('DOMContentLoaded', unlockCard);
+  var mo = new MutationObserver(unlockCard);
+  mo.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-panel-role', 'class'] });
+})();

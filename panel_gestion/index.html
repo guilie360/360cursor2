@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/shared/css/site-chrome.css?v=9">
   <link rel="stylesheet" href="/shared/css/global-nav.css?v=14">
   <link rel="stylesheet" href="css/base.css?v=panel75">
-  <link rel="stylesheet" href="css/patches.css?v=panel84">
+  <link rel="stylesheet" href="css/patches.css?v=panel85">
 </head>
 <body class="portal-mode">
 <div id="teamChatPopup" class="portal-hidden" role="dialog" aria-modal="false" aria-label="Chat del equipo">
@@ -137,6 +137,12 @@
      <span class="picon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 8.5c0-1.7 1.8-3 4-3s4 1.3 4 3-1.8 3-4 3-4 1.3-4 3 1.8 3 4 3 4-1.3 4-3"/></svg></span>
      <b>Hunter</b>
      <small>Comisiones y metas. Estimada: <strong id="hunterLiveCommission">50,00 €</strong></small>
+    </button>
+    <button class="portal-card portal-card--secondary portal-card--locked" data-page="showrooms" data-portal-locked="1" type="button" aria-disabled="true">
+     <span class="portal-lock-badge">ADMIN</span>
+     <span class="picon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M8 7V5h8v2M12 11v5"/></svg></span>
+     <b>Showrooms</b>
+     <small>Publica slugs limpios con ViewRoom embebido en 360preventa.com.</small>
     </button>
     <button class="portal-card portal-card--secondary portal-card--locked" data-page="database" data-portal-locked="1" type="button" aria-disabled="true">
      <span class="portal-lock-badge">ADMIN</span>
@@ -699,10 +705,11 @@
 <script src="js/quotes-store.js?v=6"></script>
 <script src="js/payments-paddle.js?v=29"></script>
 <script src="js/panel-database.js?v=5"></script>
+<script src="js/hosted-showrooms.js?v=1"></script>
 <script src="js/paddle-countries.js?v=2"></script>
-<script src="js/app.js?v=fs44"></script>
+<script src="js/app.js?v=fs45"></script>
 <script src="/shared/js/password-toggle.js?v=1"></script>
-<script src="js/panel-auth.js?v=10"></script>
+<script src="js/panel-auth.js?v=11"></script>
 <script src="js/team-chat.js?v=21"></script>
 <script src="js/admin-push.js?v=3"></script>
 <script src="js/payments-stripe.js?v=1"></script>

@@ -41,6 +41,10 @@ function getProjectSlugFromUrl() {
             supabase: 1,
             assets: 1,
             images: 1,
+            privacidad: 1,
+            condiciones: 1,
+            showrooms: 1,
+            hosted: 1,
             'wp-content': 1
           };
           if (!reserved[first] && !/\.[a-z0-9]+$/i.test(first)) {

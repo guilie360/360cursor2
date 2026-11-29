@@ -280,12 +280,191 @@ function handoffQuotationPublicExperience(project) {
   return new Promise(function () {});
 }
 
+function handoffHostedShowroomGate(row) {
+  var title = String((row && row.title) || 'Showroom').trim() || 'Showroom';
+  var embedUrl = String((row && row.embed_url) || '').trim();
+  try {
+    document.title = title;
+  } catch (eTitle) {}
+  try {
+    document.documentElement.classList.remove('slug-boot-pending');
+    document.documentElement.classList.add('hosted-showroom-gate');
+    document.documentElement.style.background = '#050505';
+    document.body.className = 'hosted-showroom-gate-body';
+    document.body.style.cssText =
+      'margin:0;padding:0;min-height:100vh;background:#050505;color:#f2f2f2;' +
+      'font-family:Manrope,Arial,sans-serif;overflow:hidden';
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+
+    var style = document.createElement('style');
+    style.textContent =
+      '@import url("https://fonts.googleapis.com/css2?family=Italiana&family=Manrope:wght@400;500;600;700&display=swap");' +
+      '.hsg-root{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;' +
+      'background:radial-gradient(1200px 700px at 50% -10%,rgba(255,255,255,.06),transparent 55%),#050505;}' +
+      '.hsg-card{width:min(520px,calc(100% - 40px));text-align:center;padding:48px 28px}' +
+      '.hsg-kicker{margin:0 0 14px;font:600 11px/1 Manrope,Arial,sans-serif;letter-spacing:.22em;' +
+      'text-transform:uppercase;color:rgba(255,255,255,.42)}' +
+      '.hsg-title{margin:0 0 28px;font:400 clamp(34px,7vw,54px)/1.05 Italiana,Georgia,serif;color:#fff}' +
+      '.hsg-btn{appearance:none;border:1px solid rgba(255,255,255,.85);background:#fff;color:#0a0a0a;' +
+      'border-radius:999px;padding:14px 28px;font:700 13px/1 Manrope,Arial,sans-serif;letter-spacing:.08em;' +
+      'text-transform:uppercase;cursor:pointer}' +
+      '.hsg-btn:hover{background:transparent;color:#fff}' +
+      '.hsg-loader{position:fixed;inset:0;display:none;align-items:center;justify-content:center;' +
+      'flex-direction:column;gap:18px;background:#050505;z-index:5}' +
+      '.hsg-loader.is-on{display:flex}' +
+      '.hsg-spinner{width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.15);' +
+      'border-top-color:#fff;animation:hsgspin .8s linear infinite}' +
+      '@keyframes hsgspin{to{transform:rotate(360deg)}}' +
+      '.hsg-loader p{margin:0;color:rgba(255,255,255,.55);font:500 13px/1.4 Manrope,Arial,sans-serif}' +
+      '.hsg-stage{position:fixed;inset:0;display:none;background:#000;z-index:4}' +
+      '.hsg-stage.is-on{display:block}' +
+      '.hsg-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}' +
+      '.hsg-fallback{display:none;margin-top:18px}' +
+      '.hsg-fallback.is-on{display:block}' +
+      '.hsg-fallback a{color:#fff;font:600 13px Manrope,Arial,sans-serif}';
+    document.head.appendChild(style);
+
+    var root = document.createElement('div');
+    root.className = 'hsg-root';
+    root.innerHTML =
+      '<div class="hsg-card">' +
+        '<p class="hsg-kicker">360PREVENTA</p>' +
+        '<h1 class="hsg-title"></h1>' +
+        '<button type="button" class="hsg-btn" id="hsgStart">Iniciar</button>' +
+        '<div class="hsg-fallback" id="hsgFallback">' +
+          '<a id="hsgOpenLink" href="#" target="_blank" rel="noopener">Abrir showroom</a>' +
+        '</div>' +
+      '</div>';
+    root.querySelector('.hsg-title').textContent = title;
+
+    var loader = document.createElement('div');
+    loader.className = 'hsg-loader';
+    loader.innerHTML = '<div class="hsg-spinner" aria-hidden="true"></div><p>Preparando showroom…</p>';
+
+    var stage = document.createElement('div');
+    stage.className = 'hsg-stage';
+    var frame = document.createElement('iframe');
+    frame.title = title;
+    frame.setAttribute(
+      'allow',
+      'fullscreen; autoplay; encrypted-media; xr-spatial-tracking; gyroscope; accelerometer'
+    );
+    frame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+    stage.appendChild(frame);
+
+    document.body.appendChild(root);
+    document.body.appendChild(loader);
+    document.body.appendChild(stage);
+
+    var startBtn = document.getElementById('hsgStart');
+    var fallback = document.getElementById('hsgFallback');
+    var openLink = document.getElementById('hsgOpenLink');
+    if (openLink) openLink.href = embedUrl || '#';
+
+    function showFallback(msg) {
+      loader.classList.remove('is-on');
+      stage.classList.remove('is-on');
+      if (msg) {
+        var p = loader.querySelector('p');
+        /* keep spinner text unused; message goes near CTA */
+        void p;
+      }
+      if (fallback) fallback.classList.add('is-on');
+      root.style.display = 'flex';
+      if (msg && fallback) {
+        var note = fallback.querySelector('.hsg-fallback-note');
+        if (!note) {
+          note = document.createElement('p');
+          note.className = 'hsg-fallback-note';
+          note.style.cssText = 'margin:0 0 10px;color:rgba(255,255,255,.55);font:500 13px Manrope,Arial,sans-serif';
+          fallback.insertBefore(note, fallback.firstChild);
+        }
+        note.textContent = msg;
+      }
+    }
+
+    function startTour() {
+      if (!embedUrl) {
+        showFallback('Falta la URL del showroom');
+        return;
+      }
+      root.style.display = 'none';
+      if (fallback) fallback.classList.remove('is-on');
+      loader.classList.add('is-on');
+      stage.classList.add('is-on');
+
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        showFallback('El tour tarda en cargar. Ábrelo directamente:');
+      }, 20000);
+
+      frame.onload = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        loader.classList.remove('is-on');
+      };
+      try {
+        frame.src = embedUrl;
+      } catch (eSrc) {
+        clearTimeout(timer);
+        settled = true;
+        showFallback('No se pudo embeber el showroom');
+      }
+    }
+
+    if (startBtn) startBtn.addEventListener('click', startTour);
+  } catch (eMount) {
+    console.error('[handoffHostedShowroomGate]', eMount);
+    return Promise.reject(eMount);
+  }
+  return new Promise(function () {});
+}
+
+function fetchHostedShowroomBySlug(slug) {
+  if (!slug) return Promise.resolve(null);
+  var path = '/rest/v1/rpc/panel_hosted_showroom_by_slug';
+  return fetch(SUPABASE_URL + path, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: 'Bearer ' + SUPABASE_ANON_KEY,
+      Accept: 'application/json',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ p_slug: slug })
+  }).then(function (res) {
+    if (!res.ok) return null;
+    return res.json();
+  }).then(function (rows) {
+    if (Array.isArray(rows) && rows.length) return rows[0];
+    if (rows && rows.id) return rows;
+    return null;
+  }).catch(function () {
+    return null;
+  });
+}
+
 function fetchPublishedProject() {
   var slug = typeof getProjectSlugFromUrl === 'function' ? getProjectSlugFromUrl() : null;
   if (typeof BootDebug !== 'undefined') BootDebug.log('fetchPublishedProject slug', slug);
   if (!slug) {
     return Promise.reject(new Error('Sin proyecto en la URL'));
   }
+  return fetchHostedShowroomBySlug(slug).then(function (hosted) {
+    if (hosted && hosted.embed_url) {
+      if (typeof BootDebug !== 'undefined') {
+        BootDebug.log('hosted showroom gate', { slug: hosted.slug, title: hosted.title });
+      }
+      return handoffHostedShowroomGate(hosted);
+    }
+    return fetchPublishedBoxiesProject(slug);
+  });
+}
+
+function fetchPublishedBoxiesProject(slug) {
   var select = [
     'id',
     'nombre',

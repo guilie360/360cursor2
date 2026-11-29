@@ -164,6 +164,34 @@ body:not(.workspace-authenticated) #teamChatFloat,body:not(.workspace-authentica
 .chat-files-row b{display:block;font:600 13px Manrope,Arial,sans-serif;color:#eee}
 .chat-files-row small{display:block;color:rgba(255,255,255,.5);font-size:11px;margin-top:3px;line-height:1.4}
 .chat-files-row .btn{min-height:34px;padding:6px 10px;font-size:11px}
+.hosted-showrooms{display:grid;gap:22px;max-width:720px}
+.hosted-showroom-form{
+  display:grid;gap:12px;padding:18px;border:1px solid rgba(255,255,255,.12);
+  border-radius:16px;background:#141414
+}
+.hosted-showroom-form h3{margin:0;font:400 22px/1.2 Italiana,Georgia,serif;color:#fff}
+.hosted-showroom-form .field{display:grid;gap:6px}
+.hosted-showroom-form .field label{font:600 11px/1 Manrope,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.hosted-showroom-form input,.hosted-showroom-form select{
+  background:#1c1c1c;border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#eee;
+  padding:11px 12px;font:500 14px/1.3 Manrope,Arial,sans-serif
+}
+.hosted-showroom-form .choice{display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.75);font-size:13px}
+#hostedShowroomStatus.is-error{color:#f0a0a0}
+.hosted-showroom-list{display:grid;gap:10px}
+.hosted-showroom-card{
+  display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;
+  padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:#1c1c1c
+}
+.hosted-showroom-card.is-on{border-color:rgba(255,255,255,.28)}
+.hosted-showroom-card b{display:block;font:600 14px Manrope,Arial,sans-serif;color:#eee}
+.hosted-showroom-card small{display:block;margin-top:4px;color:rgba(255,255,255,.5);font-size:12px;line-height:1.45}
+.hosted-showroom-card a{color:rgba(255,255,255,.78)}
+.hosted-showroom-card__actions{display:flex;flex-wrap:wrap;gap:8px}
+.hosted-showroom-card__actions .btn{min-height:34px;padding:6px 10px;font-size:11px}
+@media(max-width:700px){
+ .hosted-showroom-card{grid-template-columns:1fr}
+}
 .chat-client-row b{font:600 14px Manrope,Arial,sans-serif}
 .chat-client-row small{color:rgba(255,255,255,.5);font-size:12px;line-height:1.4}
 .chat-client-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}

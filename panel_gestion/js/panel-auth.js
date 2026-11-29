@@ -54,6 +54,9 @@
       if (window.PanelDatabase && typeof window.PanelDatabase.unlockForAdmin === 'function') {
         window.PanelDatabase.unlockForAdmin();
       }
+      if (window.PanelHostedShowrooms && typeof window.PanelHostedShowrooms.unlockForAdmin === 'function') {
+        window.PanelHostedShowrooms.unlockForAdmin();
+      }
     } catch (e2) {}
   }
 
