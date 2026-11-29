@@ -19,7 +19,8 @@
     userId: null,
     userName: '',
     userRol: '',
-    activeView: 'team', // team | privados | dm | clients | client | clave | accounts
+    activeView: 'team', // team | privados | dm | clients | client | clave | accounts | vault
+    vaultItems: [],
     clientId: null,
     clientName: '',
     clientContacts: {}, // id -> { id, name, lastAt }
@@ -485,6 +486,110 @@
     persistThreadRead(sc, last || Date.now());
   }
 
+  function formatBytes(n) {
+    var b = Number(n) || 0;
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+    return (b / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function currentAttachThread() {
+    if (state.activeView === 'client' && state.clientId) return 'client:' + state.clientId;
+    if (state.activeView === 'dm' && state.dmPeerId) return dmThreadId(state.userId, state.dmPeerId);
+    return '';
+  }
+
+  function canAttach() {
+    return !!currentAttachThread();
+  }
+
+  function setAttachStatus(text, isError) {
+    var el = $('teamChatAttachStatus');
+    if (!el) return;
+    if (!text) {
+      el.textContent = '';
+      el.classList.add('portal-hidden');
+      el.classList.remove('is-error');
+      return;
+    }
+    el.textContent = text;
+    el.classList.toggle('is-error', !!isError);
+    el.classList.remove('portal-hidden');
+  }
+
+  async function authHeaders() {
+    var client = getClient();
+    var headers = { apikey: (typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY) || '' };
+    if (!client) return headers;
+    var session = await client.auth.getSession();
+    var token = session && session.data && session.data.session && session.data.session.access_token;
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return headers;
+  }
+
+  function attachApiUrl() {
+    var base = (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) || '';
+    return base.replace(/\/$/, '') + '/functions/v1/panel-chat-attach';
+  }
+
+  async function uploadAttachment(file) {
+    var thread = currentAttachThread();
+    if (!thread) throw new Error('Abre un chat de cliente o privado para adjuntar');
+    if (!file) throw new Error('Selecciona un archivo');
+    var mime = String(file.type || '').toLowerCase();
+    var max = mime === 'application/pdf' ? 12 * 1024 * 1024 : 8 * 1024 * 1024;
+    if (file.size > max) {
+      throw new Error('Archivo demasiado grande (máx ' + (max / (1024 * 1024)) + ' MB)');
+    }
+    var headers = await authHeaders();
+    delete headers['Content-Type'];
+    var fd = new FormData();
+    fd.append('file', file);
+    fd.append('thread', thread);
+    var caption = ($('teamChatInput') && $('teamChatInput').value.trim()) || '';
+    if (caption) fd.append('caption', caption);
+    setAttachStatus('Subiendo…');
+    var res = await fetch(attachApiUrl(), { method: 'POST', headers: headers, body: fd });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok || !data.ok) {
+      throw new Error((data && data.error) || ('No se pudo subir (' + res.status + ')'));
+    }
+    if ($('teamChatInput')) $('teamChatInput').value = '';
+    setAttachStatus('');
+    return data;
+  }
+
+  async function deleteAttachment(attachmentId) {
+    if (!attachmentId) throw new Error('Archivo inválido');
+    var headers = await authHeaders();
+    headers['Content-Type'] = 'application/json';
+    var res = await fetch(attachApiUrl(), {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify({ action: 'delete', attachment_id: attachmentId })
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok || !data.ok) {
+      throw new Error((data && data.error) || 'No se pudo eliminar');
+    }
+    return data;
+  }
+
+  async function listAttachments() {
+    var headers = await authHeaders();
+    headers['Content-Type'] = 'application/json';
+    var res = await fetch(attachApiUrl(), {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify({ action: 'list', limit: 80 })
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok || !data.ok) {
+      throw new Error((data && data.error) || 'No se pudieron listar archivos');
+    }
+    return data.items || [];
+  }
+
   function renderMessage(m) {
     var meta = m.meta || {};
     var status = meta.status || '';
@@ -492,6 +597,41 @@
     var cls = 'team-chat-message' + (isMine ? ' is-mine' : '');
     var actions = '';
     var bodyHtml = '<p>' + escapeHtml(m.body || '') + '</p>';
+
+    if (m.kind === 'attachment' || meta.url || meta.attachment_id) {
+      cls += ' is-attachment';
+      if (meta.deleted) {
+        bodyHtml = '<p class="desc">Archivo eliminado' +
+          (meta.file_name ? (' · ' + escapeHtml(meta.file_name)) : '') + '</p>';
+      } else {
+        var mime = String(meta.mime || '').toLowerCase();
+        var url = String(meta.url || '');
+        var name = String(meta.file_name || 'archivo');
+        var preview = '';
+        if (url && mime.indexOf('image/') === 0) {
+          preview =
+            '<a class="chat-attach-preview" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' +
+              '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(name) + '">' +
+            '</a>';
+        } else if (url) {
+          preview =
+            '<a class="chat-attach-file" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' +
+              'PDF · ' + escapeHtml(name) +
+              (meta.bytes ? ' · ' + escapeHtml(formatBytes(meta.bytes)) : '') +
+            '</a>';
+        }
+        bodyHtml =
+          (m.body ? '<p>' + escapeHtml(m.body) + '</p>' : '') +
+          preview;
+        if ((isAdmin() || isMine) && meta.attachment_id) {
+          actions =
+            '<div class="chat-msg-actions">' +
+              '<button type="button" class="btn" data-delete-attach="' +
+                escapeHtml(meta.attachment_id) + '">Eliminar archivo</button>' +
+            '</div>';
+        }
+      }
+    }
 
     if (m.kind === 'payments_key_request') {
       cls += ' is-pay-request';
@@ -548,7 +688,9 @@
     var onPrivados = state.activeView === 'privados';
     var onDm = state.activeView === 'dm';
     var onAccounts = state.activeView === 'accounts';
-    var hideComposer = onClientsInbox || onPrivados || onAccounts;
+    var onVault = state.activeView === 'vault';
+    var hideComposer = onClientsInbox || onPrivados || onAccounts || onVault;
+    var attachBtn = $('teamChatAttachBtn');
 
     if (title) {
       if (onClient) title.textContent = state.clientName ? ('Cliente · ' + state.clientName) : 'Chat cliente';
@@ -556,10 +698,13 @@
       else if (onDm) title.textContent = state.dmPeerName ? ('Privado · ' + state.dmPeerName) : 'Chat privado';
       else if (onPrivados) title.textContent = 'Privados';
       else if (onAccounts) title.textContent = 'Cuentas equipo';
+      else if (onVault) title.textContent = 'Archivos del chat';
       else if (onClave) title.textContent = 'Clave dinámica';
       else title.textContent = 'Equipo';
     }
     if (form) form.style.display = hideComposer ? 'none' : '';
+    if (attachBtn) attachBtn.classList.toggle('portal-hidden', !canAttach() || !!hideComposer);
+    if (!canAttach()) setAttachStatus('');
     if (input) {
       input.placeholder = onClient
         ? 'Responder al cliente…'
@@ -575,6 +720,7 @@
     if (clientsTab) clientsTab.classList.toggle('active', onClient || onClientsInbox);
     if (claveTab) claveTab.classList.toggle('active', onClave);
     ensureAccountsButton();
+    ensureFilesButton();
     ensureClientToolbar();
     ensureRequestButton();
     syncClientsTabVisibility();
@@ -698,9 +844,72 @@
       '</div>';
   }
 
+  function renderAttachmentsVault() {
+    var box = $('teamChatMessages');
+    if (!box) return;
+    var items = state.vaultItems || [];
+    if (!items.length) {
+      box.innerHTML = '<p class="desc">No hay archivos guardados en el chat.</p>';
+      return;
+    }
+    box.innerHTML =
+      '<div class="chat-files-vault">' +
+      items.map(function (it) {
+        var when = it.created_at ? new Date(it.created_at).toLocaleString('es-ES') : '';
+        var threadLabel = String(it.thread || '');
+        if (threadLabel.indexOf('client:') === 0) threadLabel = 'Cliente';
+        else if (threadLabel.indexOf('dm:') === 0) threadLabel = 'Privado';
+        return (
+          '<div class="chat-files-row" data-attach-id="' + escapeHtml(it.id) + '">' +
+            '<div>' +
+              '<b>' + escapeHtml(it.file_name || 'archivo') + '</b>' +
+              '<small>' + escapeHtml(threadLabel) +
+                (it.uploader_rol ? ' · ' + escapeHtml(it.uploader_rol) : '') +
+                (when ? ' · ' + escapeHtml(when) : '') +
+                (it.bytes ? ' · ' + escapeHtml(formatBytes(it.bytes)) : '') +
+              '</small>' +
+            '</div>' +
+            '<div class="chat-msg-actions">' +
+              (it.public_url
+                ? '<a class="btn" href="' + escapeHtml(it.public_url) + '" target="_blank" rel="noopener">Abrir</a>'
+                : '') +
+              '<button type="button" class="btn" data-delete-attach="' + escapeHtml(it.id) + '">Eliminar</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('') +
+      '</div>';
+  }
+
+  async function openAttachmentsVault() {
+    if (!isAdmin()) {
+      alert('Solo el admin puede gestionar el archivo de adjuntos.');
+      return;
+    }
+    state.activeView = 'vault';
+    state.clientId = null;
+    state.dmPeerId = null;
+    hideInvitePanel();
+    render();
+    openChatPopup();
+    try {
+      state.vaultItems = await listAttachments();
+      render();
+    } catch (err) {
+      var box = $('teamChatMessages');
+      if (box) box.innerHTML = '<p class="desc">' + escapeHtml(err.message || 'No se pudieron cargar archivos') + '</p>';
+    }
+  }
+
   function render() {
     var box = $('teamChatMessages');
     if (!box) return;
+    if (state.activeView === 'vault') {
+      renderAttachmentsVault();
+      setChrome();
+      updateBadge();
+      return;
+    }
     if (state.activeView === 'accounts') {
       renderAccounts();
       setChrome();
@@ -1040,6 +1249,24 @@
     btn.addEventListener('click', function () {
       closeChatToolsMenu();
       openAccountsView();
+    });
+  }
+
+  function ensureFilesButton() {
+    ensureChatToolsMenu();
+    var btn = $('chatFilesBtn');
+    if (!btn) return;
+    if (!isAdmin()) {
+      btn.classList.add('portal-hidden');
+      return;
+    }
+    btn.classList.remove('portal-hidden');
+    btn.classList.toggle('is-on', state.activeView === 'vault');
+    if (btn.dataset.bound === '1') return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function () {
+      closeChatToolsMenu();
+      openAttachmentsVault();
     });
   }
 
@@ -1459,10 +1686,60 @@
       }, true);
     }
 
+    var attachBtn = $('teamChatAttachBtn');
+    var attachInput = $('teamChatAttachInput');
+    if (attachBtn && attachInput && !attachBtn.dataset.liveBound) {
+      attachBtn.dataset.liveBound = '1';
+      attachBtn.addEventListener('click', function () {
+        if (!canAttach()) {
+          alert('Abre un chat de Clientes o Privados para adjuntar.');
+          return;
+        }
+        attachInput.click();
+      });
+      attachInput.addEventListener('change', async function () {
+        var file = attachInput.files && attachInput.files[0];
+        attachInput.value = '';
+        if (!file) return;
+        try {
+          attachBtn.disabled = true;
+          await uploadAttachment(file);
+          await reload();
+        } catch (err) {
+          setAttachStatus(err.message || 'No se pudo subir', true);
+          alert(err.message || 'No se pudo subir');
+        } finally {
+          attachBtn.disabled = false;
+        }
+      });
+    }
+
     var box = $('teamChatMessages');
     if (box && !box.dataset.liveBound) {
       box.dataset.liveBound = '1';
       box.addEventListener('click', async function (e) {
+        var delAttach = e.target.closest('[data-delete-attach]');
+        if (delAttach) {
+          e.preventDefault();
+          var aid = delAttach.getAttribute('data-delete-attach');
+          if (!aid) return;
+          if (!window.confirm('¿Eliminar este archivo de Bunny y del chat?')) return;
+          try {
+            delAttach.disabled = true;
+            await deleteAttachment(aid);
+            if (state.activeView === 'vault') {
+              state.vaultItems = await listAttachments();
+              render();
+            } else {
+              await reload();
+            }
+          } catch (err) {
+            alert(err.message || 'No se pudo eliminar');
+          } finally {
+            delAttach.disabled = false;
+          }
+          return;
+        }
         var copyBtn = e.target.closest('[data-copy-otp]');
         if (copyBtn) {
           e.preventDefault();
@@ -1762,6 +2039,7 @@
     openClientsInbox: openClientsInbox,
     openPrivadosInbox: openPrivadosInbox,
     openAccountsView: openAccountsView,
+    openAttachmentsVault: openAttachmentsVault,
     openDmMode: openDmMode,
     openClientChat: openClientChat,
     refreshMemberList: injectClaveInMemberList,

@@ -13,14 +13,20 @@
 <link rel="stylesheet" href="/shared/css/site-chrome.css?v=9">
 <link rel="stylesheet" href="/shared/css/global-nav.css?v=14">
 <link rel="stylesheet" href="/panel_gestion/css/base.css?v=panel75">
-<link rel="stylesheet" href="/panel_gestion/css/patches.css?v=panel75">
-<link rel="stylesheet" href="/miperfil/miperfil.css?v=14">
+<link rel="stylesheet" href="/panel_gestion/css/patches.css?v=panel84">
+<link rel="stylesheet" href="/miperfil/miperfil.css?v=15">
 </head>
 <body class="portal-mode miperfil-mode miperfil-login-open">
 <div id="teamChatPopup" class="portal-hidden" role="dialog" aria-modal="false" aria-label="Chat con admin">
  <div class="chat-popup-head"><h3 id="chatPopupTitle">Chat con 360Preventa</h3><div class="chat-popup-actions"><button class="chat-popup-close" id="teamChatPopupClose" type="button" aria-label="Cerrar chat">×</button></div></div>
  <div id="teamChatMessages" class="team-chat-messages" aria-live="polite"></div>
- <form id="teamChatForm" class="team-chat-form"><textarea id="teamChatInput" rows="2" placeholder="Escribe al admin…" required></textarea><button class="btn primary" type="submit">Enviar</button></form>
+ <form id="teamChatForm" class="team-chat-form">
+  <input type="file" id="teamChatAttachInput" class="portal-hidden" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf">
+  <button type="button" class="btn chat-attach-btn" id="teamChatAttachBtn" title="Adjuntar imagen o PDF (máx 8–12 MB)" aria-label="Adjuntar archivo">📎</button>
+  <textarea id="teamChatInput" rows="2" placeholder="Escribe al admin…" required></textarea>
+  <button class="btn primary" type="submit">Enviar</button>
+ </form>
+ <p class="desc chat-attach-status portal-hidden" id="teamChatAttachStatus" aria-live="polite"></p>
 </div>
 
 <section class="login-screen" id="loginScreen">
@@ -142,7 +148,7 @@
 <script src="/js/shared/quote-pdf.js?v=1"></script>
 <script src="/shared/js/page-transit.js?v=6"></script>
 <script src="/shared/js/global-nav.js?v=31"></script>
-<script src="/miperfil/client-chat.js?v=4"></script>
+<script src="/miperfil/client-chat.js?v=5"></script>
 <script src="/miperfil/docs.js?v=2"></script>
 <script src="/miperfil/payments.js?v=3"></script>
 <script src="/miperfil/showrooms.js?v=1"></script>

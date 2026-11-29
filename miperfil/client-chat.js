@@ -104,28 +104,142 @@
     return result.data || [];
   }
 
+  function formatBytes(n) {
+    var b = Number(n) || 0;
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+    return (b / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function setAttachStatus(text, isError) {
+    var el = $('teamChatAttachStatus');
+    if (!el) return;
+    if (!text) {
+      el.textContent = '';
+      el.classList.add('portal-hidden');
+      el.classList.remove('is-error');
+      return;
+    }
+    el.textContent = text;
+    el.classList.toggle('is-error', !!isError);
+    el.classList.remove('portal-hidden');
+  }
+
+  function renderMessage(m) {
+    var mine = m.sender_id === state.userId;
+    var meta = m.meta || {};
+    var bodyHtml = '<p>' + escapeHtml(m.body || '') + '</p>';
+    var actions = '';
+    if (m.kind === 'attachment' || meta.url || meta.attachment_id) {
+      if (meta.deleted) {
+        bodyHtml = '<p class="desc">Archivo eliminado' +
+          (meta.file_name ? (' · ' + escapeHtml(meta.file_name)) : '') + '</p>';
+      } else {
+        var mime = String(meta.mime || '').toLowerCase();
+        var url = String(meta.url || '');
+        var name = String(meta.file_name || 'archivo');
+        var preview = '';
+        if (url && mime.indexOf('image/') === 0) {
+          preview =
+            '<a class="chat-attach-preview" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' +
+              '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(name) + '">' +
+            '</a>';
+        } else if (url) {
+          preview =
+            '<a class="chat-attach-file" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' +
+              'PDF · ' + escapeHtml(name) +
+              (meta.bytes ? ' · ' + escapeHtml(formatBytes(meta.bytes)) : '') +
+            '</a>';
+        }
+        bodyHtml = (m.body ? '<p>' + escapeHtml(m.body) + '</p>' : '') + preview;
+        if (mine && meta.attachment_id) {
+          actions =
+            '<div class="chat-msg-actions">' +
+              '<button type="button" class="btn" data-delete-attach="' +
+                escapeHtml(meta.attachment_id) + '">Eliminar archivo</button>' +
+            '</div>';
+        }
+      }
+    }
+    return (
+      '<div class="team-chat-message' + (mine ? ' is-mine' : '') + '">' +
+        '<strong>' + escapeHtml(m.sender_name || (mine ? 'Tú' : 'Admin')) + '</strong>' +
+        bodyHtml +
+        actions +
+        '<time>' + new Date(m.created_at).toLocaleString('es-ES') + '</time>' +
+      '</div>'
+    );
+  }
+
   function render() {
     var box = $('teamChatMessages');
     var title = $('chatPopupTitle');
     if (title) title.textContent = 'Chat con 360Preventa';
     if (!box) return;
     if (!state.messages.length) {
-      box.innerHTML = '<p class="desc">Escribe al equipo. Te responde un admin aquí mismo.</p>';
+      box.innerHTML = '<p class="desc">Escribe al equipo o adjunta un pantallazo/PDF. Te responde un admin aquí mismo.</p>';
     } else {
-      box.innerHTML = state.messages.map(function (m) {
-        var mine = m.sender_id === state.userId;
-        return (
-          '<div class="team-chat-message' + (mine ? ' is-mine' : '') + '">' +
-            '<strong>' + escapeHtml(m.sender_name || (mine ? 'Tú' : 'Admin')) + '</strong>' +
-            '<p>' + escapeHtml(m.body || '') + '</p>' +
-            '<time>' + new Date(m.created_at).toLocaleString('es-ES') + '</time>' +
-          '</div>'
-        );
-      }).join('');
+      box.innerHTML = state.messages.map(renderMessage).join('');
       box.scrollTop = box.scrollHeight;
     }
     if (!isOpen()) setBadge(countUnread());
     else setBadge(0);
+  }
+
+  async function authHeaders() {
+    var client = getClient();
+    var headers = { apikey: (typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY) || '' };
+    if (!client) return headers;
+    var session = await client.auth.getSession();
+    var token = session && session.data && session.data.session && session.data.session.access_token;
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return headers;
+  }
+
+  function attachApiUrl() {
+    var base = (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) || '';
+    return base.replace(/\/$/, '') + '/functions/v1/panel-chat-attach';
+  }
+
+  async function uploadAttachment(file) {
+    if (!state.userId) throw new Error('Sin sesión');
+    if (!file) throw new Error('Selecciona un archivo');
+    var mime = String(file.type || '').toLowerCase();
+    var max = mime === 'application/pdf' ? 12 * 1024 * 1024 : 8 * 1024 * 1024;
+    if (file.size > max) {
+      throw new Error('Archivo demasiado grande (máx ' + (max / (1024 * 1024)) + ' MB)');
+    }
+    var headers = await authHeaders();
+    delete headers['Content-Type'];
+    var fd = new FormData();
+    fd.append('file', file);
+    fd.append('thread', threadId());
+    var caption = ($('teamChatInput') && $('teamChatInput').value.trim()) || '';
+    if (caption) fd.append('caption', caption);
+    setAttachStatus('Subiendo…');
+    var res = await fetch(attachApiUrl(), { method: 'POST', headers: headers, body: fd });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok || !data.ok) {
+      throw new Error((data && data.error) || ('No se pudo subir (' + res.status + ')'));
+    }
+    if ($('teamChatInput')) $('teamChatInput').value = '';
+    setAttachStatus('');
+    return data;
+  }
+
+  async function deleteAttachment(attachmentId) {
+    var headers = await authHeaders();
+    headers['Content-Type'] = 'application/json';
+    var res = await fetch(attachApiUrl(), {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify({ action: 'delete', attachment_id: attachmentId })
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok || !data.ok) {
+      throw new Error((data && data.error) || 'No se pudo eliminar');
+    }
+    return data;
   }
 
   async function reload() {
@@ -272,6 +386,53 @@
           if (input) input.disabled = false;
         }
       }, true);
+    }
+
+    var attachBtn = $('teamChatAttachBtn');
+    var attachInput = $('teamChatAttachInput');
+    if (attachBtn && attachInput && !attachBtn.dataset.clientBound) {
+      attachBtn.dataset.clientBound = '1';
+      attachBtn.addEventListener('click', function () {
+        attachInput.click();
+      });
+      attachInput.addEventListener('change', async function () {
+        var file = attachInput.files && attachInput.files[0];
+        attachInput.value = '';
+        if (!file) return;
+        try {
+          attachBtn.disabled = true;
+          await uploadAttachment(file);
+          await reload();
+          markRead();
+        } catch (err) {
+          setAttachStatus(err.message || 'No se pudo subir', true);
+          alert(err.message || 'No se pudo subir');
+        } finally {
+          attachBtn.disabled = false;
+        }
+      });
+    }
+
+    var box = $('teamChatMessages');
+    if (box && !box.dataset.clientAttachBound) {
+      box.dataset.clientAttachBound = '1';
+      box.addEventListener('click', async function (e) {
+        var del = e.target.closest('[data-delete-attach]');
+        if (!del) return;
+        e.preventDefault();
+        var aid = del.getAttribute('data-delete-attach');
+        if (!aid) return;
+        if (!window.confirm('¿Eliminar este archivo?')) return;
+        try {
+          del.disabled = true;
+          await deleteAttachment(aid);
+          await reload();
+        } catch (err) {
+          alert(err.message || 'No se pudo eliminar');
+        } finally {
+          del.disabled = false;
+        }
+      });
     }
 
     var floatBtn = $('teamChatFloat');
