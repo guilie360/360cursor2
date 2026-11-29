@@ -322,31 +322,24 @@ function handoffHostedShowroomGate(row) {
       'overflow:hidden;background:radial-gradient(ellipse at 50% 42%,rgba(255,255,255,.055),transparent 48%),#0b0b0b}' +
       '.hsg-root::before{content:"";position:absolute;inset:0;' +
       'background:linear-gradient(115deg,rgba(0,0,0,.68),transparent 55%,rgba(0,0,0,.4));pointer-events:none}' +
-      '.hsg-inner{position:relative;z-index:1;width:min(1100px,84vw);text-align:center;padding:30px}' +
+      '.hsg-inner{position:relative;z-index:1;width:min(1100px,84vw);text-align:center;padding:30px;' +
+      'display:flex;flex-direction:column;align-items:center}' +
       '.hsg-eyebrow{margin:0 0 28px;color:rgba(190,174,151,.95);font:500 10px/1 Manrope,Arial,sans-serif;' +
       'letter-spacing:4px;text-transform:uppercase}' +
       '.hsg-title{margin:0;font:400 clamp(52px,9vw,112px)/1.02 Italiana,Georgia,serif;color:#f5f2ec;' +
       'letter-spacing:.01em}' +
-      '.hsg-actions{position:absolute;z-index:2;left:0;right:0;bottom:0;display:flex;align-items:center;' +
-      'justify-content:space-between;padding:clamp(22px,4vw,48px)}' +
-      '.hsg-back{width:52px;height:52px;display:grid;place-items:center;border:1px solid rgba(190,174,151,.35);' +
-      'background:rgba(10,10,10,.35);color:#f5f2ec;border-radius:13px;cursor:pointer;' +
-      'transition:background .25s,border-color .25s,transform .25s}' +
-      '.hsg-back svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.4;' +
-      'stroke-linecap:round;stroke-linejoin:round}' +
-      '.hsg-explore{appearance:none;-webkit-appearance:none;min-width:150px;display:inline-flex;' +
-      'align-items:center;justify-content:center;padding:16px 21px;border:1px solid rgba(190,174,151,.55);' +
-      'background:rgba(10,10,10,.45);color:#f5f2ec;border-radius:13px;font:500 10px/1 Manrope,Arial,sans-serif;' +
+      '.hsg-explore{appearance:none;-webkit-appearance:none;margin-top:clamp(36px,6vw,56px);' +
+      'min-width:150px;display:inline-flex;align-items:center;justify-content:center;' +
+      'padding:16px 21px;border:1px solid rgba(190,174,151,.55);background:rgba(10,10,10,.45);' +
+      'color:#f5f2ec;border-radius:13px;font:500 10px/1 Manrope,Arial,sans-serif;' +
       'letter-spacing:2.5px;text-transform:uppercase;cursor:pointer;' +
       'transition:background .25s,border-color .25s,color .25s}' +
-      '@media(hover:hover){.hsg-back:hover{background:rgba(255,255,255,.08);border-color:#fff;transform:translateX(-3px)}' +
-      '.hsg-explore:hover{background:#fff;color:#111;border-color:#fff}}' +
+      '@media(hover:hover){.hsg-explore:hover{background:#fff;color:#111;border-color:#fff}}' +
       '@media(max-width:600px){.hsg-inner{width:92vw;padding:20px}' +
       '.hsg-title{font-size:clamp(44px,12vw,72px)}.hsg-eyebrow{font-size:9px;letter-spacing:3px}' +
-      '.hsg-actions{padding:20px}.hsg-back{width:48px;height:48px}' +
-      '.hsg-explore{min-width:132px;padding:15px 17px}}' +
+      '.hsg-explore{min-width:132px;padding:15px 17px;margin-top:32px}}' +
       '.hsg-loader{position:fixed;inset:0;display:none;align-items:center;justify-content:center;' +
-      'flex-direction:column;gap:18px;background:#050505;z-index:5}' +
+      'flex-direction:column;gap:18px;background:#050505;z-index:6}' +
       '.hsg-loader.is-on{display:flex}' +
       '.hsg-spinner{width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.15);' +
       'border-top-color:#fff;animation:hsgspin .8s linear infinite}' +
@@ -354,7 +347,9 @@ function handoffHostedShowroomGate(row) {
       '.hsg-loader p{margin:0;color:rgba(255,255,255,.55);font:500 13px/1.4 Manrope,Arial,sans-serif}' +
       '.hsg-stage{position:fixed;inset:0;display:none;background:#000;z-index:4}' +
       '.hsg-stage.is-on{display:block}' +
-      '.hsg-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}' +
+      '.hsg-stage.is-warming iframe{opacity:0;pointer-events:none}' +
+      '.hsg-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;' +
+      'opacity:1;transition:opacity .45s ease}' +
       '.hsg-fallback{display:none;position:absolute;z-index:3;left:50%;bottom:110px;transform:translateX(-50%);' +
       'text-align:center;width:min(420px,90vw)}' +
       '.hsg-fallback.is-on{display:block}' +
@@ -367,11 +362,6 @@ function handoffHostedShowroomGate(row) {
       '<div class="hsg-inner">' +
         '<p class="hsg-eyebrow">SHOWROOM VIRTUAL</p>' +
         '<h1 class="hsg-title"></h1>' +
-      '</div>' +
-      '<div class="hsg-actions">' +
-        '<button type="button" class="hsg-back" id="hsgBack" aria-label="Volver a 360Preventa" title="Volver">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>' +
-        '</button>' +
         '<button type="button" class="hsg-explore" id="hsgStart">EXPLORAR</button>' +
       '</div>' +
       '<div class="hsg-fallback" id="hsgFallback">' +
@@ -381,7 +371,7 @@ function handoffHostedShowroomGate(row) {
 
     var loader = document.createElement('div');
     loader.className = 'hsg-loader';
-    loader.innerHTML = '<div class="hsg-spinner" aria-hidden="true"></div><p>Preparando showroom…</p>';
+    loader.innerHTML = '<div class="hsg-spinner" aria-hidden="true"></div><p>Cargando showroom…</p>';
 
     var stage = document.createElement('div');
     stage.className = 'hsg-stage';
@@ -398,18 +388,21 @@ function handoffHostedShowroomGate(row) {
     stage.appendChild(frame);
 
     document.body.appendChild(root);
-    document.body.appendChild(loader);
     document.body.appendChild(stage);
+    document.body.appendChild(loader);
 
     var startBtn = document.getElementById('hsgStart');
-    var backBtn = document.getElementById('hsgBack');
     var fallback = document.getElementById('hsgFallback');
     var openLink = document.getElementById('hsgOpenLink');
     if (openLink) openLink.href = embedUrl || '#';
 
+    /* ViewRoom splash is cross-origin; keep our cover until their portada is likely ready. */
+    var VR_WARMUP_MS = 6500;
+    var VR_FAILSAFE_MS = 45000;
+
     function showFallback(msg) {
       loader.classList.remove('is-on');
-      stage.classList.remove('is-on');
+      stage.classList.remove('is-on', 'is-warming');
       root.style.display = 'flex';
       if (fallback) fallback.classList.add('is-on');
       if (msg && fallback) {
@@ -424,6 +417,11 @@ function handoffHostedShowroomGate(row) {
       }
     }
 
+    function revealTour() {
+      stage.classList.remove('is-warming');
+      loader.classList.remove('is-on');
+    }
+
     function startTour() {
       if (!embedUrl) {
         showFallback('Falta la URL del showroom');
@@ -432,36 +430,38 @@ function handoffHostedShowroomGate(row) {
       root.style.display = 'none';
       if (fallback) fallback.classList.remove('is-on');
       loader.classList.add('is-on');
-      stage.classList.add('is-on');
+      stage.classList.add('is-on', 'is-warming');
 
       var settled = false;
-      var timer = setTimeout(function () {
+      var warmupTimer = null;
+      var failTimer = setTimeout(function () {
         if (settled) return;
         settled = true;
+        if (warmupTimer) clearTimeout(warmupTimer);
         showFallback('El tour tarda en cargar. Ábrelo directamente:');
-      }, 20000);
+      }, VR_FAILSAFE_MS);
 
       frame.onload = function () {
         if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        loader.classList.remove('is-on');
+        if (warmupTimer) clearTimeout(warmupTimer);
+        warmupTimer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(failTimer);
+          revealTour();
+        }, VR_WARMUP_MS);
       };
       try {
         frame.src = embedUrl;
       } catch (eSrc) {
-        clearTimeout(timer);
+        clearTimeout(failTimer);
+        if (warmupTimer) clearTimeout(warmupTimer);
         settled = true;
         showFallback('No se pudo embeber el showroom');
       }
     }
 
     if (startBtn) startBtn.addEventListener('click', startTour);
-    if (backBtn) {
-      backBtn.addEventListener('click', function () {
-        try { window.location.href = '/'; } catch (_eBack) { window.location.assign('/'); }
-      });
-    }
 
     function stripChrome() {
       var kill = document.querySelectorAll(
