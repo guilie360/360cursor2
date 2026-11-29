@@ -2,7 +2,10 @@
 /**
  * Same-origin ViewRoom proxy for hosted showrooms.
  * Tour URL: https://360preventa.com/{slug}/tour/…
- * Top-level (fluid), same brand domain, splash restyled to project name only.
+ *
+ * Critical: ViewRoom boots with fetch(Accept: application/json) against its host,
+ * then loads contenido_url / api/*. We must forward Accept/method and rewrite
+ * absolute ViewRoom URLs back onto this proxy.
  */
 if (!function_exists('curl_init')) {
   http_response_code(500);
@@ -51,17 +54,26 @@ if (!$parts || empty($parts['scheme']) || empty($parts['host']) || strtolower($p
 $originHost = strtolower($parts['host']);
 $originBase = 'https://' . $originHost;
 $prefix = '/' . $slug . '/tour/';
+$publicOrigin = 'https://360preventa.com/' . $slug . '/tour';
 
-$target = $originBase . $path;
+/* Free-plan fallback host viewroom3d.com/s/<slug> → same showroom as embed. */
+$targetHost = $originHost;
+$targetPath = $path;
+if (isset($_GET['vr_host']) && $_GET['vr_host'] === 'site' && strpos($path, '/s/') === 0) {
+  $targetHost = 'viewroom3d.com';
+}
+
+$target = 'https://' . $targetHost . $targetPath;
 if (!empty($_SERVER['QUERY_STRING'])) {
   parse_str($_SERVER['QUERY_STRING'], $qs);
-  unset($qs['slug'], $qs['path']);
+  unset($qs['slug'], $qs['path'], $qs['vr_host']);
   if (!empty($qs)) {
     $target .= (strpos($target, '?') === false ? '?' : '&') . http_build_query($qs);
   }
 }
 
-$resp = proxyRequest($target, $originHost);
+$allowedHosts = array($originHost => true, 'viewroom3d.com' => true);
+$resp = proxyRequest($target, $allowedHosts);
 if ($resp === null) {
   http_response_code(502);
   header('Content-Type: text/plain; charset=UTF-8');
@@ -74,11 +86,11 @@ $body = isset($resp['body']) ? $resp['body'] : '';
 $contentType = isset($resp['content_type']) ? $resp['content_type'] : 'application/octet-stream';
 
 $isHtml = stripos($contentType, 'text/html') !== false;
+$isJson = stripos($contentType, 'json') !== false;
 $isJs = stripos($contentType, 'javascript') !== false || preg_match('/\.js(\?|$)/i', $path);
 $isCss = stripos($contentType, 'text/css') !== false || preg_match('/\.css(\?|$)/i', $path);
-$isText = $isHtml || $isJs || $isCss
+$isText = $isHtml || $isJs || $isCss || $isJson
   || stripos($contentType, 'text/') !== false
-  || stripos($contentType, 'json') !== false
   || stripos($contentType, 'xml') !== false
   || stripos($contentType, 'svg') !== false;
 
@@ -88,13 +100,22 @@ if ($title === '') {
 }
 
 if ($isText) {
-  $body = rewriteViewRoomPayload($body, $originBase, $originHost, $prefix, $isHtml ? $title : '');
+  $body = rewriteViewRoomPayload(
+    $body,
+    $originBase,
+    $originHost,
+    $prefix,
+    $publicOrigin,
+    $isHtml ? $title : '',
+    $isJson || $isJs || $isHtml
+  );
 }
 
 http_response_code($status > 0 ? $status : 502);
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: no-referrer-when-downgrade');
-header('Cache-Control: ' . ($isHtml ? 'no-store, no-cache, must-revalidate' : 'public, max-age=300'));
+header('Access-Control-Allow-Origin: https://360preventa.com');
+header('Cache-Control: ' . ($isHtml || $isJson ? 'no-store, no-cache, must-revalidate' : 'public, max-age=300'));
 header('Content-Type: ' . ($contentType !== '' ? $contentType : 'application/octet-stream'));
 echo $body;
 exit;
@@ -131,24 +152,48 @@ function fetchHostedShowroom($supabaseUrl, $anonKey, $slug) {
   return null;
 }
 
-function proxyRequest($target, $allowedHost) {
+function proxyRequest($target, $allowedHosts) {
+  $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+  if ($method === 'OPTIONS') {
+    return array(
+      'status' => 204,
+      'body' => '',
+      'content_type' => 'text/plain'
+    );
+  }
+
+  $accept = isset($_SERVER['HTTP_ACCEPT']) ? $_SERVER['HTTP_ACCEPT'] : '*/*';
+  $contentTypeIn = isset($_SERVER['CONTENT_TYPE']) ? $_SERVER['CONTENT_TYPE'] : '';
+  $headers = array(
+    'Accept: ' . $accept,
+    'Accept-Language: es-ES,es;q=0.9,en;q=0.8',
+    'User-Agent: Mozilla/5.0 (compatible; 360PreventaProxy/1.1)'
+  );
+  if ($contentTypeIn !== '') {
+    $headers[] = 'Content-Type: ' . $contentTypeIn;
+  }
+
   $ch = curl_init($target);
-  curl_setopt_array($ch, array(
+  $opts = array(
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_FOLLOWLOCATION => true,
     CURLOPT_MAXREDIRS => 3,
     CURLOPT_TIMEOUT => 45,
     CURLOPT_CONNECTTIMEOUT => 8,
     CURLOPT_ENCODING => '',
-    CURLOPT_HTTPHEADER => array(
-      'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language: es-ES,es;q=0.9,en;q=0.8',
-      'User-Agent: Mozilla/5.0 (compatible; 360PreventaProxy/1.0)'
-    ),
+    CURLOPT_HTTPHEADER => $headers,
     CURLOPT_HEADER => true,
     CURLOPT_SSL_VERIFYPEER => true,
-    CURLOPT_SSL_VERIFYHOST => 2
-  ));
+    CURLOPT_SSL_VERIFYHOST => 2,
+    CURLOPT_CUSTOMREQUEST => $method
+  );
+
+  if ($method !== 'GET' && $method !== 'HEAD') {
+    $rawBody = file_get_contents('php://input');
+    $opts[CURLOPT_POSTFIELDS] = ($rawBody === false) ? '' : $rawBody;
+  }
+
+  curl_setopt_array($ch, $opts);
   $raw = curl_exec($ch);
   if ($raw === false) {
     curl_close($ch);
@@ -161,7 +206,7 @@ function proxyRequest($target, $allowedHost) {
   curl_close($ch);
 
   $finalHost = strtolower((string) parse_url($finalUrl, PHP_URL_HOST));
-  if ($finalHost && $finalHost !== strtolower($allowedHost)) {
+  if ($finalHost && empty($allowedHosts[$finalHost])) {
     return null;
   }
 
@@ -172,13 +217,12 @@ function proxyRequest($target, $allowedHost) {
   );
 }
 
-function rewriteViewRoomPayload($body, $originBase, $originHost, $prefix, $title) {
-  $publicOrigin = 'https://360preventa.com' . $prefix;
-
-  $body = str_replace($originBase . '/', $publicOrigin, $body);
-  $body = str_replace($originBase, rtrim($publicOrigin, '/'), $body);
-  $body = str_replace('https://' . $originHost . '/', $publicOrigin, $body);
-  $body = str_replace('http://' . $originHost . '/', $publicOrigin, $body);
+function rewriteViewRoomPayload($body, $originBase, $originHost, $prefix, $publicOrigin, $title, $rewriteHosts) {
+  if ($rewriteHosts) {
+    $body = str_replace('https://' . $originHost, $publicOrigin, $body);
+    $body = str_replace('http://' . $originHost, $publicOrigin, $body);
+    $body = str_replace($originBase, $publicOrigin, $body);
+  }
 
   // Root-relative src/href/action/poster → /{slug}/tour/... (skip protocol-relative //)
   $body = preg_replace(
@@ -191,21 +235,42 @@ function rewriteViewRoomPayload($body, $originBase, $originHost, $prefix, $title
     'url($1' . $prefix,
     $body
   );
-  // JS/CSS string paths used by ViewRoom bundles
   $body = preg_replace(
-    '/([\"\'])\/(plantilla-propia|assets)\//i',
+    '/([\"\'])\/(plantilla-propia|plantillas|assets|api)\//i',
     '$1' . $prefix . '$2/',
     $body
   );
-
-  // Avoid double-prefix if already rewritten
   $body = str_replace($prefix . $prefix, $prefix, $body);
 
   if ($title !== '') {
     $safeTitle = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
     $jsTitle = json_encode($title, JSON_UNESCAPED_UNICODE);
+    $jsPrefix = json_encode($prefix, JSON_UNESCAPED_UNICODE);
+    $jsHost = json_encode($originHost, JSON_UNESCAPED_UNICODE);
     $body = preg_replace('/<title[^>]*>.*?<\/title>/is', '<title>' . $safeTitle . '</title>', $body, 1);
-    $inject =
+
+    $bridge =
+      '<script id="boxies-vr-fetch-bridge">(function(){' .
+      'var PREFIX=' . $jsPrefix . ';' .
+      'var EMBED_HOST=' . $jsHost . ';' .
+      'function mapUrl(url){try{' .
+      'var u=new URL(String(url||""),location.href);' .
+      'if(u.hostname==="cdn.viewroom3d.com")return url;' .
+      'if(u.hostname===EMBED_HOST||/\\.viewroom3d\\.com$/i.test(u.hostname)){' .
+      'return location.origin+PREFIX.replace(/\\/$/,"")+u.pathname+u.search+u.hash;' .
+      '}' .
+      'if(u.hostname==="viewroom3d.com"&&/^\\/s\\//i.test(u.pathname)){' .
+      'return location.origin+PREFIX+u.search+u.hash;' .
+      '}' .
+      '}catch(e){}return url;}' .
+      'var rawFetch=window.fetch;window.fetch=function(input,init){' .
+      'try{if(typeof input==="string"){input=mapUrl(input);}' .
+      'else if(input&&typeof Request!=="undefined"&&input instanceof Request){' .
+      'var m=mapUrl(input.url);if(m!==input.url)input=new Request(m,input);}' .
+      '}catch(e){}return rawFetch.call(this,input,init);};' .
+      '})();</script>';
+
+    $brand =
       '<meta name="referrer" content="no-referrer-when-downgrade">' .
       '<meta property="og:site_name" content="360Preventa">' .
       '<style id="boxies-vr-brand">' .
@@ -224,10 +289,14 @@ function rewriteViewRoomPayload($body, $originBase, $originHost, $prefix, $title
       'var s=document.getElementById("carga");' .
       'if(s){var t=s.querySelector("strong");if(t)t.textContent=' . $jsTitle . ';}' .
       '}catch(e){}})();</script>';
+
+    if (stripos($body, '<head') !== false) {
+      $body = preg_replace('/<head([^>]*)>/i', '<head$1>' . $bridge, $body, 1);
+    }
     if (stripos($body, '</head>') !== false) {
-      $body = preg_replace('/<\/head>/i', $inject . '</head>', $body, 1);
+      $body = preg_replace('/<\/head>/i', $brand . '</head>', $body, 1);
     } else {
-      $body = $inject . $body;
+      $body = $bridge . $brand . $body;
     }
   }
 
