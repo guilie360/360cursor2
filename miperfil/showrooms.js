@@ -1,8 +1,8 @@
 /**
- * Mi perfil — Mis showrooms: miniaturas + carpeta Drive por pedido.
+ * Mi perfil — Mis showrooms: pedidos (URL/Drive) + hosted asignados al cliente.
  */
 (function () {
-  var state = { pedidos: [] };
+  var state = { pedidos: [], hosted: [] };
 
   function $(id) { return document.getElementById(id); }
 
@@ -24,32 +24,63 @@
     throw new Error('No se pudo conectar.');
   }
 
+  function publicHostedUrl(slug) {
+    var s = String(slug || '').replace(/^\/+|\/+$/g, '');
+    if (!s) return '';
+    return 'https://360preventa.com/' + s;
+  }
+
+  function showroomCards() {
+    var cards = [];
+
+    (state.hosted || []).forEach(function (h) {
+      var url = publicHostedUrl(h.slug);
+      if (!url) return;
+      cards.push({
+        key: 'hosted:' + h.id,
+        label: h.title || 'Showroom',
+        url: url,
+        thumb: '',
+        hint: 'Abrir showroom'
+      });
+    });
+
+    (state.pedidos || []).forEach(function (p) {
+      var url = String(p.showroom_url || '').trim();
+      if (!url) return;
+      cards.push({
+        key: 'pedido:' + p.id,
+        label: p.proyecto_label || 'Showroom',
+        url: url,
+        thumb: String(p.showroom_thumb_url || '').trim(),
+        hint: 'Abrir showroom'
+      });
+    });
+
+    return cards;
+  }
+
   function render() {
     var root = $('showroomsRoot');
     if (!root) return;
     var pedidos = state.pedidos || [];
-    var withShowroom = pedidos.filter(function (p) {
-      return String(p.showroom_url || '').trim();
-    });
+    var cards = showroomCards();
     var withDrive = pedidos.filter(function (p) {
       return String(p.drive_folder_url || '').trim();
     });
 
-    var showHtml = withShowroom.length
+    var showHtml = cards.length
       ? ('<div class="showroom-thumbs">' +
-        withShowroom.map(function (p) {
-          var label = p.proyecto_label || 'Showroom';
-          var url = String(p.showroom_url || '').trim();
-          var thumb = String(p.showroom_thumb_url || '').trim();
-          var cover = thumb
-            ? ('<img src="' + escapeHtml(thumb) + '" alt="" loading="lazy">')
+        cards.map(function (c) {
+          var cover = c.thumb
+            ? ('<img src="' + escapeHtml(c.thumb) + '" alt="" loading="lazy">')
             : '<span class="showroom-thumb-fallback" aria-hidden="true"></span>';
           return (
-            '<a class="showroom-thumb-card" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' +
+            '<a class="showroom-thumb-card" href="' + escapeHtml(c.url) + '" target="_blank" rel="noopener">' +
               '<span class="showroom-thumb-media">' + cover + '</span>' +
               '<span class="showroom-thumb-meta">' +
-                '<strong>' + escapeHtml(label) + '</strong>' +
-                '<small>Abrir showroom</small>' +
+                '<strong>' + escapeHtml(c.label) + '</strong>' +
+                '<small>' + escapeHtml(c.hint) + '</small>' +
               '</span>' +
             '</a>'
           );
@@ -109,14 +140,25 @@
       var user = session && session.data && session.data.session && session.data.session.user;
       if (!user) throw new Error('Sesión expirada.');
       var email = String(user.email || '').toLowerCase();
-      var res = await sb
+      var pedidosRes = await sb
         .from('panel_pedidos')
         .select('id,proyecto_label,showroom_url,showroom_thumb_url,drive_folder_url,status,created_at')
         .eq('customer_email', email)
         .order('created_at', { ascending: false })
         .limit(20);
-      if (res.error) throw new Error(res.error.message || 'No se pudieron cargar');
-      state.pedidos = res.data || [];
+      if (pedidosRes.error) throw new Error(pedidosRes.error.message || 'No se pudieron cargar');
+
+      var hostedRes = await sb
+        .from('panel_hosted_showrooms')
+        .select('id,title,slug,kind,updated_at')
+        .eq('client_id', user.id)
+        .eq('published', true)
+        .order('updated_at', { ascending: false })
+        .limit(40);
+      if (hostedRes.error) throw new Error(hostedRes.error.message || 'No se pudieron cargar showrooms');
+
+      state.pedidos = pedidosRes.data || [];
+      state.hosted = hostedRes.data || [];
       render();
     } catch (err) {
       if (root) {

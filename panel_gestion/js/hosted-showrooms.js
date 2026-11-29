@@ -2,7 +2,7 @@
  * Panel admin — Showrooms hospedados (ViewRoom en 360preventa.com/{slug}).
  */
 (function () {
-  var state = { items: [], editingId: null };
+  var state = { items: [], clients: [], editingId: null };
 
   function $(id) { return document.getElementById(id); }
 
@@ -51,12 +51,41 @@
     el.classList.toggle('is-error', !!isError);
   }
 
+  async function loadClients() {
+    var client = getClient();
+    if (!client) throw new Error('Sin sesión');
+    var result = await client.rpc('panel_hosted_showroom_client_options');
+    if (result.error) throw new Error(result.error.message || 'No se pudieron cargar clientes');
+    state.clients = result.data || [];
+  }
+
+  function clientLabel(clientId) {
+    if (!clientId) return '';
+    var hit = (state.clients || []).find(function (c) { return c.id === clientId; });
+    if (!hit) return 'Cliente asignado';
+    var name = String(hit.name || '').trim();
+    var email = String(hit.email || '').trim();
+    if (name && email) return name + ' · ' + email;
+    return name || email || 'Cliente';
+  }
+
+  function clientOptionsHtml(selectedId) {
+    var opts = '<option value="">Sin cliente</option>';
+    (state.clients || []).forEach(function (c) {
+      var id = String(c.id || '');
+      var label = escapeHtml(clientLabel(id) || id);
+      var sel = selectedId && id === String(selectedId) ? ' selected' : '';
+      opts += '<option value="' + escapeHtml(id) + '"' + sel + '>' + label + '</option>';
+    });
+    return opts;
+  }
+
   async function loadItems() {
     var client = getClient();
     if (!client) throw new Error('Sin sesión');
     var result = await client
       .from('panel_hosted_showrooms')
-      .select('id,title,slug,embed_url,kind,published,updated_at,created_at')
+      .select('id,title,slug,embed_url,kind,published,client_id,updated_at,created_at')
       .order('updated_at', { ascending: false });
     if (result.error) throw new Error(result.error.message || 'No se pudo cargar');
     state.items = result.data || [];
@@ -88,6 +117,7 @@
     var url = $('hostedShowroomUrl');
     var kind = $('hostedShowroomKind');
     var published = $('hostedShowroomPublished');
+    var clientSel = $('hostedShowroomClient');
     var formTitle = $('hostedShowroomFormTitle');
     if (formTitle) formTitle.textContent = item ? 'Editar showroom' : 'Nuevo showroom';
     if (title) title.value = item ? (item.title || '') : '';
@@ -95,6 +125,10 @@
     if (url) url.value = item ? (item.embed_url || '') : '';
     if (kind) kind.value = item ? (item.kind || 'showroom') : 'showroom';
     if (published) published.checked = !!(item && item.published);
+    if (clientSel) {
+      clientSel.innerHTML = clientOptionsHtml(item && item.client_id ? item.client_id : '');
+      clientSel.value = item && item.client_id ? String(item.client_id) : '';
+    }
     updatePreview();
     setStatus('');
   }
@@ -127,6 +161,9 @@
             '<small>' +
               escapeHtml(it.kind || 'showroom') +
               (it.published ? ' · publicado' : ' · borrador') +
+              (it.client_id
+                ? (' · cliente: ' + escapeHtml(clientLabel(it.client_id)))
+                : ' · sin cliente') +
               ' · <a href="' + escapeHtml(link) + '" target="_blank" rel="noopener">' +
                 escapeHtml(link) +
               '</a>' +
@@ -154,6 +191,8 @@
     var embedUrl = ($('hostedShowroomUrl') && $('hostedShowroomUrl').value.trim()) || '';
     var kind = ($('hostedShowroomKind') && $('hostedShowroomKind').value) || 'showroom';
     var published = !!($('hostedShowroomPublished') && $('hostedShowroomPublished').checked);
+    var clientId = ($('hostedShowroomClient') && $('hostedShowroomClient').value) || '';
+    clientId = String(clientId || '').trim() || null;
     if ($('hostedShowroomSlug')) $('hostedShowroomSlug').value = slug;
     updatePreview();
 
@@ -186,7 +225,8 @@
         slug: slug,
         embed_url: embedUrl,
         kind: kind === 'demo' ? 'demo' : 'showroom',
-        published: published
+        published: published,
+        client_id: clientId
       };
 
       setStatus('Guardando…');
@@ -309,7 +349,7 @@
     }
     root.innerHTML =
       '<div class="hosted-showrooms">' +
-        '<p class="desc">Publica un slug limpio en 360preventa.com/{slug}. El visitante ve una portada oscura, pulsa Iniciar y carga el ViewRoom embebido.</p>' +
+        '<p class="desc">Publica un slug limpio en 360preventa.com/{slug}. Asigna un cliente para que aparezca en Mi perfil → Mis showrooms.</p>' +
         '<form id="hostedShowroomForm" class="hosted-showroom-form" autocomplete="off">' +
           '<h3 id="hostedShowroomFormTitle">Nuevo showroom</h3>' +
           '<div class="field"><label for="hostedShowroomTitle">Nombre del proyecto</label>' +
@@ -319,6 +359,11 @@
             '<small id="hostedShowroomPreview" class="muted">https://360preventa.com/…</small></div>' +
           '<div class="field"><label for="hostedShowroomUrl">URL ViewRoom</label>' +
             '<input id="hostedShowroomUrl" type="url" required maxlength="2000" placeholder="https://….viewroom3d.com/…"></div>' +
+          '<div class="field"><label for="hostedShowroomClient">Cliente (Mi perfil)</label>' +
+            '<select id="hostedShowroomClient">' +
+              '<option value="">Sin cliente</option>' +
+            '</select>' +
+            '<small class="muted">Puedes cambiarlo o quitarlo cuando quieras.</small></div>' +
           '<div class="field"><label for="hostedShowroomKind">Tipo</label>' +
             '<select id="hostedShowroomKind">' +
               '<option value="showroom">Showroom</option>' +
@@ -335,9 +380,14 @@
       '</div>';
     bind(root);
     fillForm(null);
-    loadItems().then(renderList).catch(function (err) {
-      setStatus(err.message || 'No se pudo cargar', true);
-    });
+    Promise.all([loadClients(), loadItems()])
+      .then(function () {
+        fillForm(null);
+        renderList();
+      })
+      .catch(function (err) {
+        setStatus(err.message || 'No se pudo cargar', true);
+      });
   }
 
   function unlockCard() {
