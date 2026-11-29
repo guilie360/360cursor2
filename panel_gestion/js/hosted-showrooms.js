@@ -41,7 +41,13 @@
   }
 
   function publicUrl(slug) {
-    return 'https://360preventa.com/' + String(slug || '').replace(/^\/+/, '');
+    var s = String(slug || '').replace(/^\/+/, '');
+    return 'https://360preventa.com/' + s;
+  }
+
+  function playUrl(slug) {
+    var s = String(slug || '').replace(/^\/+|\/+$/g, '');
+    return 'https://360preventa.com/' + s + '/tour/';
   }
 
   function setStatus(msg, isError) {
@@ -166,6 +172,9 @@
                 : ' · sin cliente') +
               ' · <a href="' + escapeHtml(link) + '" target="_blank" rel="noopener">' +
                 escapeHtml(link) +
+              '</a>' +
+              ' · tour: <a href="' + escapeHtml(playUrl(it.slug)) + '" target="_blank" rel="noopener">' +
+                escapeHtml(playUrl(it.slug)) +
               '</a>' +
             '</small>' +
           '</div>' +

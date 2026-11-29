@@ -430,29 +430,14 @@ function handoffHostedShowroomGate(row) {
     var backBtn = document.getElementById('hsgBack');
     var fallback = document.getElementById('hsgFallback');
     var openLink = document.getElementById('hsgOpenLink');
-    if (openLink) openLink.href = tourReady ? (embedUrl || '#') : '/#demo';
+    var tourSlug = String((row && row.slug) || '').replace(/^\/+|\/+$/g, '');
+    var playUrl = tourSlug ? ('/' + tourSlug + '/tour/') : '';
+    if (openLink) openLink.href = tourReady ? (playUrl || embedUrl || '#') : '/#demo';
 
     /*
-     * Covering ViewRoom in an iframe while it boots throttles their engine
-     * (slow anims / late buttons). We only keep our portada here; EXPLORAR
-     * goes top-level so the tour runs like opening ViewRoom directly.
-     * Hiding their splash without lag needs ViewRoom white-label / custom domain.
+     * Same-origin proxy: /{slug}/tour/ serves ViewRoom through 360preventa.com.
+     * Top-level (no iframe lag) + address bar stays on our domain + branded splash.
      */
-    function preconnectTour() {
-      if (!embedUrl) return;
-      try {
-        var origin = new URL(embedUrl, window.location.href).origin;
-        if (!origin || origin === 'null') return;
-        ['preconnect', 'dns-prefetch'].forEach(function (rel) {
-          var link = document.createElement('link');
-          link.rel = rel;
-          link.href = origin;
-          if (rel === 'preconnect') link.crossOrigin = 'anonymous';
-          document.head.appendChild(link);
-        });
-      } catch (_ePc) {}
-    }
-
     function showFallback(msg) {
       loader.classList.remove('is-on');
       if (root) root.style.display = 'flex';
@@ -471,7 +456,7 @@ function handoffHostedShowroomGate(row) {
 
     function startTour() {
       if (!tourReady) return;
-      if (!embedUrl) {
+      if (!playUrl) {
         showFallback('Falta la URL del showroom');
         return;
       }
@@ -481,18 +466,16 @@ function handoffHostedShowroomGate(row) {
       try {
         sessionStorage.setItem(
           'boxiesShowroomReturn',
-          isDemo ? '/#demo' : ('/' + String((row && row.slug) || '').replace(/^\/+/, ''))
+          isDemo ? '/#demo' : ('/' + tourSlug)
         );
       } catch (_eRet) {}
       try {
-        window.location.assign(embedUrl);
+        window.location.assign(playUrl);
       } catch (_eGo) {
         loader.classList.remove('is-on');
         showFallback('No se pudo abrir el showroom');
       }
     }
-
-    if (tourReady) preconnectTour();
 
     if (startBtn) startBtn.addEventListener('click', startTour);
     if (openLink && tourReady) {

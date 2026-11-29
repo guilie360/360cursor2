@@ -45,6 +45,7 @@ function getProjectSlugFromUrl() {
             condiciones: 1,
             showrooms: 1,
             hosted: 1,
+            tour: 1,
             'wp-content': 1
           };
           if (!reserved[first] && !/\.[a-z0-9]+$/i.test(first)) {
