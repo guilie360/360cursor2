@@ -2,7 +2,7 @@
  * Panel admin — Showrooms hospedados (ViewRoom en 360preventa.com/{slug}).
  */
 (function () {
-  var state = { items: [], clients: [], editingId: null };
+  var state = { items: [], clients: [], editingId: null, query: '', openId: null };
 
   function $(id) { return document.getElementById(id); }
 
@@ -158,43 +158,67 @@
     preview.textContent = publicUrl(slug);
   }
 
+  function filteredItems() {
+    var q = String(state.query || '').trim().toLowerCase();
+    var items = state.items || [];
+    if (!q) return items;
+    return items.filter(function (it) {
+      var blob = [
+        it.title,
+        it.slug,
+        it.kind,
+        it.embed_url,
+        clientLabel(it.client_id)
+      ].join(' ').toLowerCase();
+      return blob.indexOf(q) !== -1;
+    });
+  }
+
   function renderList() {
     var box = $('hostedShowroomList');
     if (!box) return;
-    var items = state.items || [];
-    if (!items.length) {
+    var items = filteredItems();
+    if (!(state.items || []).length) {
       box.innerHTML = '<p class="desc">Todavía no hay showrooms hospedados. Crea el primero con un slug limpio.</p>';
+      return;
+    }
+    if (!items.length) {
+      box.innerHTML = '<p class="desc">Ningún showroom coincide con la búsqueda.</p>';
       return;
     }
     box.innerHTML = items.map(function (it) {
       var link = publicUrl(it.slug);
+      var tour = playUrl(it.slug);
+      var open = state.openId && String(state.openId) === String(it.id);
+      var missingUrl = /pending\.invalid|example\.invalid/i.test(String(it.embed_url || ''));
       return (
-        '<article class="hosted-showroom-card' + (it.published ? ' is-on' : '') + '">' +
-          '<div class="hosted-showroom-card__main">' +
-            '<b>' + escapeHtml(it.title || 'Sin título') + '</b>' +
+        '<details class="hosted-showroom-card' + (it.published ? ' is-on' : '') + '"' +
+          ' data-hosted-id="' + escapeHtml(it.id) + '"' +
+          (open ? ' open' : '') + '>' +
+          '<summary class="hosted-showroom-card__summary">' +
+            '<span class="hosted-showroom-card__name">' + escapeHtml(it.title || 'Sin título') + '</span>' +
+            '<span class="hosted-showroom-card__chev" aria-hidden="true"></span>' +
+          '</summary>' +
+          '<div class="hosted-showroom-card__body">' +
             '<small>' +
               escapeHtml(it.kind || 'showroom') +
               (it.published ? ' · publicado' : ' · borrador') +
-              (/pending\.invalid|example\.invalid/i.test(String(it.embed_url || ''))
-                ? ' · falta URL ViewRoom'
-                : ' · URL ok') +
+              (missingUrl ? ' · falta URL ViewRoom' : ' · URL ok') +
               (it.client_id
                 ? (' · cliente: ' + escapeHtml(clientLabel(it.client_id)))
                 : ' · sin cliente') +
-              ' · <a href="' + escapeHtml(link) + '" target="_blank" rel="noopener">' +
-                escapeHtml(link) +
-              '</a>' +
-              ' · tour: <a href="' + escapeHtml(playUrl(it.slug)) + '" target="_blank" rel="noopener">' +
-                escapeHtml(playUrl(it.slug)) +
-              '</a>' +
             '</small>' +
+            '<p class="hosted-showroom-card__links">' +
+              '<a href="' + escapeHtml(link) + '" target="_blank" rel="noopener">' + escapeHtml(link) + '</a><br>' +
+              '<a href="' + escapeHtml(tour) + '" target="_blank" rel="noopener">' + escapeHtml(tour) + '</a>' +
+            '</p>' +
+            '<div class="hosted-showroom-card__actions">' +
+              '<button type="button" class="btn" data-hosted-copy="' + escapeHtml(link) + '">Copiar</button>' +
+              '<button type="button" class="btn" data-hosted-edit="' + escapeHtml(it.id) + '">Editar</button>' +
+              '<button type="button" class="btn" data-hosted-delete="' + escapeHtml(it.id) + '">Borrar</button>' +
+            '</div>' +
           '</div>' +
-          '<div class="hosted-showroom-card__actions">' +
-            '<button type="button" class="btn" data-hosted-copy="' + escapeHtml(link) + '">Copiar</button>' +
-            '<button type="button" class="btn" data-hosted-edit="' + escapeHtml(it.id) + '">Editar</button>' +
-            '<button type="button" class="btn" data-hosted-delete="' + escapeHtml(it.id) + '">Borrar</button>' +
-          '</div>' +
-        '</article>'
+        '</details>'
       );
     }).join('');
   }
@@ -333,12 +357,30 @@
     }
     var reset = $('hostedShowroomReset');
     if (reset) reset.addEventListener('click', function () { fillForm(null); });
+    var search = $('hostedShowroomSearch');
+    if (search) {
+      search.addEventListener('input', function () {
+        state.query = search.value || '';
+        renderList();
+      });
+    }
     var list = $('hostedShowroomList');
     if (list) {
+      list.addEventListener('toggle', function (e) {
+        var card = e.target.closest('details.hosted-showroom-card');
+        if (!card || e.target !== card) return;
+        state.openId = card.open ? card.getAttribute('data-hosted-id') : null;
+        if (card.open) {
+          Array.prototype.forEach.call(list.querySelectorAll('details.hosted-showroom-card[open]'), function (other) {
+            if (other !== card) other.open = false;
+          });
+        }
+      }, true);
       list.addEventListener('click', async function (e) {
         var copy = e.target.closest('[data-hosted-copy]');
         if (copy) {
           e.preventDefault();
+          e.stopPropagation();
           var link = copy.getAttribute('data-hosted-copy') || '';
           try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -353,6 +395,7 @@
         var edit = e.target.closest('[data-hosted-edit]');
         if (edit) {
           e.preventDefault();
+          e.stopPropagation();
           var id = edit.getAttribute('data-hosted-edit');
           var item = (state.items || []).find(function (x) { return x.id === id; });
           if (item) fillForm(item);
@@ -361,6 +404,7 @@
         var del = e.target.closest('[data-hosted-delete]');
         if (del) {
           e.preventDefault();
+          e.stopPropagation();
           await removeItem(del.getAttribute('data-hosted-delete'));
         }
       });
@@ -403,6 +447,12 @@
           '</div>' +
           '<p class="desc" id="hostedShowroomStatus" aria-live="polite"></p>' +
         '</form>' +
+        '<div class="hosted-showroom-toolbar">' +
+          '<label class="hosted-showroom-search" for="hostedShowroomSearch">' +
+            '<span class="sr-only">Buscar showrooms</span>' +
+            '<input id="hostedShowroomSearch" type="search" placeholder="Buscar showroom…" autocomplete="off">' +
+          '</label>' +
+        '</div>' +
         '<div id="hostedShowroomList" class="hosted-showroom-list"></div>' +
       '</div>';
     bind(root);
