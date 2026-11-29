@@ -673,7 +673,8 @@ body.landing-ended .menu-toggle:not(.active) span{
 .final.from-story:not(.epic-in) .final-description,
 .final.from-story:not(.epic-in) .final-copy h2 .w>span,
 .final.from-story:not(.epic-in) .showroom,
-.final.from-story:not(.epic-in) .final-footer{
+.final.from-story:not(.epic-in) .final-footer,
+.final.from-story:not(.epic-in) .final-quote-cta{
   opacity:0;
   visibility:hidden;
 }
@@ -693,6 +694,7 @@ body.scroll-story-landing .scroll-stage-inner{
 .final.is-landing .final-bg{opacity:0!important;transition:none!important}
 .final.is-landing .final-content,
 .final.is-landing .final-footer,
+.final.is-landing .final-quote-cta,
 .final.is-landing .final-beam{opacity:0!important;visibility:hidden!important;pointer-events:none}
 
 .final.from-story .final-bg{
@@ -732,6 +734,11 @@ body.scroll-story-landing .scroll-stage-inner{
 .final.epic-in .final-footer{
   visibility:visible;
   animation:epicRise 1s cubic-bezier(.16,1,.3,1) 1.35s both;
+}
+.final.epic-in .final-quote-cta{
+  visibility:visible;
+  pointer-events:auto;
+  animation:epicRise 1s cubic-bezier(.16,1,.3,1) 1.28s both;
 }
 
 @keyframes epicBeam{
@@ -792,7 +799,8 @@ body.scroll-story-landing .scroll-stage-inner{
   .final.from-story .final-description,
   .final.from-story .final-copy h2 .w>span,
   .final.from-story .showroom,
-  .final.from-story .final-footer{
+  .final.from-story .final-footer,
+  .final.from-story .final-quote-cta{
     opacity:1!important;visibility:visible!important;filter:none!important;transform:none!important;animation:none!important;clip-path:none!important
   }
 }
