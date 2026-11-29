@@ -434,7 +434,161 @@ Deno.serve(async (req) => {
     });
   }
 
+  /* ——— Cuentas de equipo (hunter/admin/asesor) ——— */
+  if (action === "list_team") {
+    const { data: usersPage, error: listErr } = await admin.auth.admin.listUsers({
+      page: 1,
+      perPage: 200,
+    });
+    if (listErr) {
+      return json(500, { error: listErr.message || "No se pudieron listar usuarios." });
+    }
+    const users = usersPage?.users || [];
+    const ids = users.map((u) => u.id);
+    const { data: profiles } = await admin
+      .from("profiles")
+      .select("id,rol,nombre,nombre_visible,created_at")
+      .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    const profileById = new Map((profiles || []).map((p) => [p.id, p]));
+    const team = [];
+    for (const u of users) {
+      const p = profileById.get(u.id);
+      const userRol = String(p?.rol || "usuario").toLowerCase();
+      if (!TEAM_ROLES.has(userRol) && userRol !== "usuario") continue;
+      if (userRol === "cliente") continue;
+      /* Solo roles de equipo conocidos; excluye visitantes sueltos sin rol equipo */
+      if (!TEAM_ROLES.has(userRol)) continue;
+      const meta = (u.user_metadata || {}) as Record<string, unknown>;
+      team.push({
+        id: u.id,
+        email: String(u.email || "").toLowerCase(),
+        name: String(p?.nombre_visible || p?.nombre || meta.nombre || meta.name || "").trim() ||
+          String(u.email || "").split("@")[0],
+        rol: userRol,
+        password_hint: String(meta.login_password_hint || "") || null,
+        created_at: u.created_at || p?.created_at || null,
+      });
+    }
+    team.sort((a, b) => String(a.name).localeCompare(String(b.name), "es"));
+    return json(200, { ok: true, team, count: team.length });
+  }
+
+  if (action === "upsert_team") {
+    const email = String(body.email || "").trim().toLowerCase();
+    const name = String(body.name || body.nombre || "").trim().slice(0, 120);
+    let role = String(body.rol || body.role || "hunter").trim().toLowerCase();
+    const password = String(body.password || "").trim();
+    const userId = String(body.user_id || body.id || "").trim();
+
+    if (!TEAM_ROLES.has(role)) role = "hunter";
+    if (role === "super_admin" && rol !== "super_admin") {
+      return json(403, { error: "Solo super_admin puede asignar ese rol." });
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return json(400, { error: "Correo inválido." });
+    }
+    if (!userId && password.length < 6) {
+      return json(400, { error: "La contraseña debe tener al menos 6 caracteres." });
+    }
+    if (password && password.length < 6) {
+      return json(400, { error: "La contraseña debe tener al menos 6 caracteres." });
+    }
+
+    if (userId) {
+      if (!/^[0-9a-f-]{36}$/i.test(userId)) {
+        return json(400, { error: "user_id inválido." });
+      }
+      const patch: Record<string, unknown> = {
+        email,
+        user_metadata: {
+          nombre: name || email.split("@")[0],
+          name: name || email.split("@")[0],
+        },
+      };
+      if (password) {
+        patch.password = password;
+        (patch.user_metadata as Record<string, unknown>).login_password_hint = password;
+      } else {
+        const { data: existing } = await admin.auth.admin.getUserById(userId);
+        const prevMeta = (existing?.user?.user_metadata || {}) as Record<string, unknown>;
+        (patch.user_metadata as Record<string, unknown>).login_password_hint =
+          prevMeta.login_password_hint || null;
+      }
+      const upd = await admin.auth.admin.updateUserById(userId, patch);
+      if (upd.error) {
+        return json(400, { error: upd.error.message || "No se pudo actualizar Auth." });
+      }
+      await admin.from("profiles").upsert({
+        id: userId,
+        nombre: name || "",
+        nombre_visible: name || email.split("@")[0],
+        rol: role,
+        updated_at: new Date().toISOString(),
+      });
+      return json(200, { ok: true, user_id: userId, email, name, rol: role });
+    }
+
+    const created = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: {
+        nombre: name || email.split("@")[0],
+        name: name || email.split("@")[0],
+        login_password_hint: password,
+      },
+    });
+    if (created.error || !created.data?.user?.id) {
+      return json(400, { error: created.error?.message || "No se pudo crear la cuenta." });
+    }
+    const newId = created.data.user.id;
+    await admin.from("profiles").upsert({
+      id: newId,
+      nombre: name || "",
+      nombre_visible: name || email.split("@")[0],
+      rol: role,
+      updated_at: new Date().toISOString(),
+    });
+    return json(200, { ok: true, created: true, user_id: newId, email, name, rol: role });
+  }
+
+  if (action === "delete_team") {
+    const userId = String(body.user_id || body.id || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) {
+      return json(400, { error: "user_id inválido." });
+    }
+    if (userId === userData.user.id) {
+      return json(400, { error: "No puedes eliminar tu propia cuenta." });
+    }
+    const { data: targetProf } = await admin
+      .from("profiles")
+      .select("rol,nombre_visible")
+      .eq("id", userId)
+      .maybeSingle();
+    const targetRol = String(targetProf?.rol || "").toLowerCase();
+    if (!TEAM_ROLES.has(targetRol)) {
+      return json(403, { error: "Solo cuentas de equipo." });
+    }
+    if (targetRol === "super_admin" && rol !== "super_admin") {
+      return json(403, { error: "No puedes eliminar un super_admin." });
+    }
+    await admin.from("panel_client_chat_members").delete().eq("user_id", userId);
+    await admin.from("panel_admin_push_subscriptions").delete().eq("user_id", userId);
+    await admin.from("panel_chat_clears").delete().eq("user_id", userId);
+    await admin.from("profiles").delete().eq("id", userId);
+    const del = await admin.auth.admin.deleteUser(userId);
+    if (del.error) {
+      return json(400, { error: del.error.message || "No se pudo eliminar." });
+    }
+    return json(200, {
+      ok: true,
+      deleted: userId,
+      name: targetProf?.nombre_visible || null,
+    });
+  }
+
   return json(400, {
-    error: "Acción no soportada. Usa list, update_stage, update_contrato, update_showrooms o delete.",
+    error:
+      "Acción no soportada. Usa list, list_team, upsert_team, delete_team, update_stage, update_contrato, update_showrooms o delete.",
   });
 });

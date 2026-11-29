@@ -19,13 +19,24 @@
     userId: null,
     userName: '',
     userRol: '',
-    activeView: 'team', // team | clave | dm | client
+    activeView: 'team', // team | privados | dm | clients | client | clave | accounts
     clientId: null,
     clientName: '',
     clientContacts: {}, // id -> { id, name, lastAt }
+    teamPeers: [], // { id, name, rol }
+    dmPeerId: null,
+    dmPeerName: '',
+    dmMessages: [],
+    teamAccounts: [],
     awaitingPaymentsGate: false,
     clearedAt: { team: 0, clave: 0 } // per-account watermarks (ms)
   };
+
+  function dmThreadId(a, b) {
+    var ids = [String(a || ''), String(b || '')].filter(Boolean).sort();
+    if (ids.length !== 2) return '';
+    return 'dm:' + ids[0] + '|' + ids[1];
+  }
 
   function hidePaymentsGate() {
     var gate = $('paymentsGateBackdrop');
@@ -357,30 +368,42 @@
     var input = $('teamChatInput');
     var form = $('teamChatForm');
     var teamTab = $('chatTeamTab');
+    var privadosTab = $('chatPrivadosTab');
     var clientsTab = $('chatClientsTab');
     var claveTab = $('chatClaveTab');
     var onClave = state.activeView === 'clave';
     var onClient = state.activeView === 'client';
     var onClientsInbox = state.activeView === 'clients';
+    var onPrivados = state.activeView === 'privados';
+    var onDm = state.activeView === 'dm';
+    var onAccounts = state.activeView === 'accounts';
+    var hideComposer = onClientsInbox || onPrivados || onAccounts;
 
     if (title) {
       if (onClient) title.textContent = state.clientName ? ('Cliente · ' + state.clientName) : 'Chat cliente';
       else if (onClientsInbox) title.textContent = 'Clientes';
+      else if (onDm) title.textContent = state.dmPeerName ? ('Privado · ' + state.dmPeerName) : 'Chat privado';
+      else if (onPrivados) title.textContent = 'Privados';
+      else if (onAccounts) title.textContent = 'Cuentas equipo';
       else if (onClave) title.textContent = 'Clave dinámica';
       else title.textContent = 'Equipo';
     }
-    if (form) form.style.display = onClientsInbox ? 'none' : '';
+    if (form) form.style.display = hideComposer ? 'none' : '';
     if (input) {
       input.placeholder = onClient
         ? 'Responder al cliente…'
-        : onClave
-          ? 'Mensajes de Clave dinámica…'
-          : 'Escribe un comunicado al equipo…';
-      input.disabled = !!onClientsInbox;
+        : onDm
+          ? 'Mensaje privado…'
+          : onClave
+            ? 'Mensajes de Clave dinámica…'
+            : 'Escribe un comunicado al equipo…';
+      input.disabled = !!hideComposer;
     }
     if (teamTab) teamTab.classList.toggle('active', state.activeView === 'team');
+    if (privadosTab) privadosTab.classList.toggle('active', onPrivados || onDm);
     if (clientsTab) clientsTab.classList.toggle('active', onClient || onClientsInbox);
     if (claveTab) claveTab.classList.toggle('active', onClave);
+    ensureAccountsButton();
     ensureClientToolbar();
     ensureRequestButton();
     syncClientsTabVisibility();
@@ -409,14 +432,117 @@
       '</div>';
   }
 
-  function render() {
-    // Los DM locales los pinta app.js; no pisar esa vista.
-    if (state.activeView === 'dm') {
-      ensureRequestButton();
-      return;
-    }
+  function renderPrivadosInbox() {
     var box = $('teamChatMessages');
     if (!box) return;
+    var peers = state.teamPeers || [];
+    if (!peers.length) {
+      box.innerHTML = '<p class="desc">No hay otras cuentas de equipo. El admin puede crearlas en Cuentas.</p>';
+      return;
+    }
+    box.innerHTML =
+      '<div class="chat-clients-inbox">' +
+      peers.map(function (p) {
+        var active = state.activeView === 'dm' && state.dmPeerId === p.id ? ' active' : '';
+        return (
+          '<button type="button" class="chat-client-row' + active + '" data-open-dm="' +
+            escapeHtml(p.id) + '" data-peer-name="' + escapeHtml(p.name || 'Equipo') + '">' +
+            '<b>' + escapeHtml(p.name || 'Equipo') + '</b>' +
+            '<small>' + escapeHtml((p.rol || '') + (p.email ? ' · ' + p.email : '')) + '</small>' +
+          '</button>'
+        );
+      }).join('') +
+      '</div>';
+  }
+
+  function renderAccounts() {
+    var box = $('teamChatMessages');
+    if (!box) return;
+    if (!isAdmin()) {
+      box.innerHTML = '<p class="desc">Solo admin puede gestionar cuentas.</p>';
+      return;
+    }
+    var rows = state.teamAccounts || [];
+    var list = rows.length
+      ? rows.map(function (a) {
+          return (
+            '<div class="chat-account-card" data-account-id="' + escapeHtml(a.id) + '">' +
+              '<div class="chat-account-main">' +
+                '<b>' + escapeHtml(a.name || '—') + '</b>' +
+                '<small>' + escapeHtml(a.rol || '') + '</small>' +
+              '</div>' +
+              '<div class="chat-account-fields">' +
+                '<div><small>Correo</small><b>' + escapeHtml(a.email || '—') + '</b></div>' +
+                '<div><small>Contraseña</small><b>' + escapeHtml(a.password_hint || '— (no visible / cámbiala abajo)') + '</b></div>' +
+              '</div>' +
+              '<div class="chat-account-actions">' +
+                '<button type="button" class="btn" data-edit-account="' + escapeHtml(a.id) + '">Editar</button>' +
+                '<button type="button" class="btn" data-delete-account="' + escapeHtml(a.id) + '">Borrar</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('')
+      : '<p class="desc">No hay cuentas de equipo todavía.</p>';
+
+    box.innerHTML =
+      '<div class="chat-accounts">' +
+        '<p class="desc">Cuentas hunter/admin. La contraseña real no se puede leer de Auth; aquí ves la última que guardaste al crear/cambiar.</p>' +
+        '<form id="chatAccountForm" class="chat-account-form" autocomplete="off">' +
+          '<input type="hidden" id="chatAccountId" value="">' +
+          '<div class="field"><label>Nombre</label><input id="chatAccountName" required maxlength="120"></div>' +
+          '<div class="field"><label>Correo</label><input id="chatAccountEmail" type="email" required></div>' +
+          '<div class="field"><label>Rol</label><select id="chatAccountRol">' +
+            '<option value="hunter">hunter</option>' +
+            '<option value="asesor">asesor</option>' +
+            '<option value="admin">admin</option>' +
+          '</select></div>' +
+          '<div class="field"><label>Contraseña</label><input id="chatAccountPass" type="password" minlength="6" placeholder="Obligatoria al crear"></div>' +
+          '<div class="actions summary-actions">' +
+            '<button class="btn primary" type="submit">Guardar cuenta</button>' +
+            '<button class="btn" type="button" id="chatAccountReset">Nueva</button>' +
+          '</div>' +
+          '<p class="desc" id="chatAccountStatus" aria-live="polite"></p>' +
+        '</form>' +
+        '<div class="chat-accounts-list">' + list + '</div>' +
+      '</div>';
+  }
+
+  function render() {
+    var box = $('teamChatMessages');
+    if (!box) return;
+    if (state.activeView === 'accounts') {
+      renderAccounts();
+      setChrome();
+      updateBadge();
+      return;
+    }
+    if (state.activeView === 'privados') {
+      renderPrivadosInbox();
+      setChrome();
+      updateBadge();
+      return;
+    }
+    if (state.activeView === 'dm') {
+      if (!state.dmPeerId) {
+        /* DM local legacy (app.js) */
+        ensureRequestButton();
+        return;
+      }
+      var dmList = state.dmMessages || [];
+      var toolbar =
+        '<div class="chat-client-toolbar">' +
+          '<button type="button" class="btn" id="chatPrivadosBack">← Privados</button>' +
+        '</div>';
+      if (!dmList.length) {
+        box.innerHTML = toolbar + '<p class="desc">Todavía no hay mensajes privados.</p>';
+      } else {
+        box.innerHTML = toolbar + dmList.map(renderMessage).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+      setChrome();
+      updateBadge();
+      return;
+    }
     if (state.activeView === 'clients') {
       renderClientsInbox();
       setChrome();
@@ -527,12 +653,165 @@
     state.activeView = 'clients';
     state.clientId = null;
     state.clientName = '';
+    state.dmPeerId = null;
     hideInvitePanel();
     var panel = $('chatRecipientPanel');
     if (panel) panel.classList.add('portal-hidden');
     render();
     openChatPopup();
     syncClientThreadsFromDb().then(function () { render(); });
+  }
+
+  async function loadTeamPeers() {
+    var client = getClient();
+    if (!client || !state.userId) return;
+    try {
+      var result = await client.rpc('panel_client_chat_team_directory');
+      if (result.error) throw result.error;
+      state.teamPeers = (result.data || []).map(function (r) {
+        return {
+          id: String(r.user_id || ''),
+          name: r.nombre || 'Equipo',
+          rol: r.rol || '',
+          email: ''
+        };
+      }).filter(function (p) { return p.id && p.id !== state.userId; });
+    } catch (err) {
+      /* hunters también necesitan ver peers: fallback profiles */
+      try {
+        var prof = await client
+          .from('profiles')
+          .select('id,nombre_visible,nombre,rol')
+          .neq('id', state.userId)
+          .in('rol', ['hunter', 'admin', 'super_admin', 'asesor'])
+          .limit(80);
+        state.teamPeers = (prof.data || []).map(function (p) {
+          return {
+            id: String(p.id),
+            name: p.nombre_visible || p.nombre || 'Equipo',
+            rol: String(p.rol || '').toLowerCase(),
+            email: ''
+          };
+        });
+      } catch (e2) {
+        console.warn('[TeamChat] peers', err);
+      }
+    }
+  }
+
+  function openPrivadosInbox() {
+    state.activeView = 'privados';
+    state.dmPeerId = null;
+    state.dmPeerName = '';
+    state.clientId = null;
+    hideInvitePanel();
+    render();
+    openChatPopup();
+    loadTeamPeers().then(function () { render(); });
+  }
+
+  async function fetchDmMessages(peerId) {
+    var client = getClient();
+    var thread = dmThreadId(state.userId, peerId);
+    if (!client || !thread) return [];
+    var result = await client
+      .from('panel_team_messages')
+      .select('*')
+      .eq('thread', thread)
+      .order('created_at', { ascending: true })
+      .limit(200);
+    if (result.error) throw new Error(result.error.message || 'No se pudo cargar el privado');
+    return result.data || [];
+  }
+
+  async function openDmChat(peerId, peerName) {
+    if (!peerId || !state.userId) return;
+    state.activeView = 'dm';
+    state.dmPeerId = peerId;
+    state.dmPeerName = peerName || 'Equipo';
+    state.clientId = null;
+    hideInvitePanel();
+    try {
+      state.dmMessages = await fetchDmMessages(peerId);
+    } catch (e) {
+      state.dmMessages = [];
+      console.warn('[TeamChat] dm', e);
+    }
+    render();
+    openChatPopup();
+    setTimeout(function () {
+      try { $('teamChatInput') && $('teamChatInput').focus(); } catch (err) {}
+    }, 40);
+  }
+
+  async function teamAccountsApi(payload) {
+    var client = getClient();
+    if (!client) throw new Error('Sin sesión');
+    var session = await client.auth.getSession();
+    var token = session && session.data && session.data.session && session.data.session.access_token;
+    if (!token) throw new Error('Sesión admin requerida');
+    var base = (typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) || '';
+    var anon = (typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY) || '';
+    var res = await fetch(base.replace(/\/$/, '') + '/functions/v1/admin-clients', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anon,
+        Authorization: 'Bearer ' + token
+      },
+      body: JSON.stringify(payload || {})
+    });
+    var data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error(data.error || data.message || ('Error ' + res.status));
+    return data;
+  }
+
+  async function loadTeamAccounts() {
+    if (!isAdmin()) return;
+    var data = await teamAccountsApi({ action: 'list_team' });
+    state.teamAccounts = data.team || [];
+  }
+
+  async function openAccountsView() {
+    if (!isAdmin()) return;
+    state.activeView = 'accounts';
+    state.clientId = null;
+    state.dmPeerId = null;
+    hideInvitePanel();
+    render();
+    openChatPopup();
+    try {
+      await loadTeamAccounts();
+      render();
+    } catch (err) {
+      var box = $('teamChatMessages');
+      if (box) box.innerHTML = '<p class="desc">' + escapeHtml(err.message || 'No se pudieron cargar cuentas') + '</p>';
+    }
+  }
+
+  function ensureAccountsButton() {
+    var actions = document.querySelector('#teamChatPopup .chat-popup-actions');
+    if (!actions) return;
+    var btn = $('chatAccountsBtn');
+    if (!isAdmin()) {
+      if (btn) btn.style.display = 'none';
+      return;
+    }
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'chatAccountsBtn';
+      btn.className = 'chat-popup-clear';
+      btn.textContent = 'Cuentas';
+      btn.title = 'Gestionar cuentas de equipo';
+      actions.insertBefore(btn, actions.firstChild);
+      btn.addEventListener('click', function () {
+        openAccountsView();
+      });
+    }
+    btn.style.display = '';
+    btn.classList.toggle('is-on', state.activeView === 'accounts');
   }
 
   async function openClientChat(clientId, clientName) {
@@ -618,25 +897,9 @@
   }
 
   function ensureRequestButton() {
-    var form = $('teamChatForm');
-    if (!form) return;
+    /* Clave dinámica vive solo en la pestaña Clave — no botón extra en Equipo */
     var btn = $('chatRequestPayKey');
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'chatRequestPayKey';
-      btn.className = 'btn chat-request-pay-btn';
-      form.appendChild(btn);
-      btn.addEventListener('click', function () {
-        openChatPopup();
-        openClaveView();
-      });
-    }
-    btn.textContent = 'Clave dinámica';
-    btn.disabled = false;
-    btn.title = 'Abrir el chat de Clave dinámica';
-    var hide = state.activeView === 'client' || state.activeView === 'clients' || state.activeView === 'clave';
-    btn.style.display = hide ? 'none' : '';
+    if (btn) btn.style.display = 'none';
   }
 
   function syncAppThread(thread) {
@@ -735,6 +998,19 @@
       render();
       return;
     }
+    if (state.activeView === 'dm' && state.dmPeerId) {
+      var thread = dmThreadId(state.userId, state.dmPeerId);
+      var dm = await client.rpc('panel_chat_post', {
+        p_body: text,
+        p_thread: thread,
+        p_kind: 'text',
+        p_meta: { peer_id: state.dmPeerId }
+      });
+      if (dm.error) throw new Error(dm.error.message || 'No se pudo enviar');
+      state.dmMessages = await fetchDmMessages(state.dmPeerId);
+      render();
+      return;
+    }
     var result = await client.rpc('panel_chat_post', {
       p_body: text,
       p_thread: DB_THREAD,
@@ -775,6 +1051,11 @@
     }
     if (state.activeView === 'client') {
       state.clientMessages = [];
+      render();
+      return;
+    }
+    if (state.activeView === 'dm' && state.dmPeerId) {
+      state.dmMessages = [];
       render();
       return;
     }
@@ -995,6 +1276,14 @@
       }, true);
     }
 
+    var privadosTab = $('chatPrivadosTab');
+    if (privadosTab && !privadosTab.dataset.liveBound) {
+      privadosTab.dataset.liveBound = '1';
+      privadosTab.addEventListener('click', function () {
+        openPrivadosInbox();
+      }, true);
+    }
+
     var clientsTab = $('chatClientsTab');
     if (clientsTab && !clientsTab.dataset.liveBound) {
       clientsTab.dataset.liveBound = '1';
@@ -1017,7 +1306,7 @@
       inviteClose.addEventListener('click', hideInvitePanel);
     }
 
-    /* Delegación: volver / invitar / filas inbox */
+    /* Delegación: volver / invitar / filas inbox / cuentas */
     var messagesBox = $('teamChatMessages');
     if (messagesBox && !messagesBox.dataset.clientsBound) {
       messagesBox.dataset.clientsBound = '1';
@@ -1028,13 +1317,92 @@
           openClientsInbox();
           return;
         }
+        var backP = e.target.closest('#chatPrivadosBack');
+        if (backP) {
+          e.preventDefault();
+          openPrivadosInbox();
+          return;
+        }
         var inviteBtn = e.target.closest('#chatInviteOpen');
         if (inviteBtn) {
           e.preventDefault();
           try { await openInvitePanel(); } catch (err) { alert(err.message || 'No se pudo abrir invitar'); }
           return;
         }
+        var openDm = e.target.closest('[data-open-dm]');
+        if (openDm) {
+          e.preventDefault();
+          openDmChat(
+            openDm.getAttribute('data-open-dm'),
+            openDm.getAttribute('data-peer-name') || 'Equipo'
+          );
+          return;
+        }
+        var editAcc = e.target.closest('[data-edit-account]');
+        if (editAcc) {
+          e.preventDefault();
+          var id = editAcc.getAttribute('data-edit-account');
+          var acc = (state.teamAccounts || []).find(function (a) { return a.id === id; });
+          if (!acc) return;
+          if ($('chatAccountId')) $('chatAccountId').value = acc.id;
+          if ($('chatAccountName')) $('chatAccountName').value = acc.name || '';
+          if ($('chatAccountEmail')) $('chatAccountEmail').value = acc.email || '';
+          if ($('chatAccountRol')) $('chatAccountRol').value = acc.rol || 'hunter';
+          if ($('chatAccountPass')) $('chatAccountPass').value = '';
+          if ($('chatAccountStatus')) $('chatAccountStatus').textContent = 'Editando · deja contraseña vacía para no cambiarla.';
+          return;
+        }
+        var delAcc = e.target.closest('[data-delete-account]');
+        if (delAcc) {
+          e.preventDefault();
+          var delId = delAcc.getAttribute('data-delete-account');
+          if (!delId || !window.confirm('¿Eliminar esta cuenta de equipo?')) return;
+          try {
+            await teamAccountsApi({ action: 'delete_team', user_id: delId });
+            await loadTeamAccounts();
+            await loadTeamPeers();
+            render();
+          } catch (err) {
+            alert(err.message || 'No se pudo borrar');
+          }
+          return;
+        }
+        var resetAcc = e.target.closest('#chatAccountReset');
+        if (resetAcc) {
+          e.preventDefault();
+          if ($('chatAccountForm')) $('chatAccountForm').reset();
+          if ($('chatAccountId')) $('chatAccountId').value = '';
+          if ($('chatAccountStatus')) $('chatAccountStatus').textContent = '';
+          return;
+        }
       });
+
+      messagesBox.addEventListener('submit', async function (e) {
+        if (!e.target || e.target.id !== 'chatAccountForm') return;
+        e.preventDefault();
+        e.stopPropagation();
+        var status = $('chatAccountStatus');
+        try {
+          var payload = {
+            action: 'upsert_team',
+            user_id: ($('chatAccountId') && $('chatAccountId').value) || '',
+            name: ($('chatAccountName') && $('chatAccountName').value) || '',
+            email: ($('chatAccountEmail') && $('chatAccountEmail').value) || '',
+            rol: ($('chatAccountRol') && $('chatAccountRol').value) || 'hunter',
+            password: ($('chatAccountPass') && $('chatAccountPass').value) || ''
+          };
+          if (status) status.textContent = 'Guardando…';
+          await teamAccountsApi(payload);
+          if (status) status.textContent = 'Cuenta guardada.';
+          if ($('chatAccountForm')) $('chatAccountForm').reset();
+          if ($('chatAccountId')) $('chatAccountId').value = '';
+          await loadTeamAccounts();
+          await loadTeamPeers();
+          render();
+        } catch (err) {
+          if (status) status.textContent = err.message || 'Error al guardar';
+        }
+      }, true);
     }
 
     var inviteList = $('chatInviteList');
@@ -1107,6 +1475,8 @@
     openClaveView: openClaveView,
     openTeamView: openTeamView,
     openClientsInbox: openClientsInbox,
+    openPrivadosInbox: openPrivadosInbox,
+    openAccountsView: openAccountsView,
     openDmMode: openDmMode,
     openClientChat: openClientChat,
     refreshMemberList: injectClaveInMemberList,
