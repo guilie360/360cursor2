@@ -157,6 +157,10 @@
   }
 
   function mount() {
+    if (window.__boxiesHostedShowroomGate ||
+        (document.documentElement && document.documentElement.classList.contains('hosted-showroom-gate'))) {
+      return;
+    }
     if (document.getElementById('globalMenuToggle')) return;
 
     document.body.classList.add('has-global-nav');
