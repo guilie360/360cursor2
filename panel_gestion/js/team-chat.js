@@ -30,7 +30,8 @@
     dmMeta: {}, // peerId -> { lastAt, lastBody, fromPeer }
     teamAccounts: [],
     awaitingPaymentsGate: false,
-    clearedAt: { team: 0, clave: 0 } // per-account watermarks (ms)
+    clearedAt: { team: 0, clave: 0 }, // per-account watermarks (ms)
+    reads: {} // thread -> seen_at ms (synced across devices)
   };
 
   function dmThreadId(a, b) {
@@ -49,18 +50,64 @@
     return null;
   }
 
-  function dmSeenKey(peerId) {
-    return 'boxiesDmSeen:' + String(peerId || '');
+  function readCacheKey(thread) {
+    return 'boxiesChatRead:' + String(thread || '');
+  }
+
+  function getThreadSeenAt(thread) {
+    if (!thread) return 0;
+    var server = Number(state.reads[thread] || 0);
+    var local = 0;
+    try { local = Number(localStorage.getItem(readCacheKey(thread)) || 0); } catch (e) {}
+    return Math.max(server, local) || 0;
+  }
+
+  function cacheThreadSeen(thread, ts) {
+    if (!thread) return 0;
+    var n = Number(ts || Date.now()) || Date.now();
+    var prev = getThreadSeenAt(thread);
+    if (n < prev) n = prev;
+    state.reads[thread] = n;
+    try { localStorage.setItem(readCacheKey(thread), String(n)); } catch (e) {}
+    return n;
+  }
+
+  function persistThreadRead(thread, ts) {
+    var n = cacheThreadSeen(thread, ts);
+    updateBadge();
+    var client = getClient();
+    if (!client || !thread) return Promise.resolve(n);
+    var iso = new Date(n).toISOString();
+    return client.rpc('panel_chat_mark_read', { p_thread: thread, p_seen_at: iso }).then(function (res) {
+      if (res && res.error) throw res.error;
+      if (res && res.data) cacheThreadSeen(thread, new Date(res.data).getTime());
+      updateBadge();
+      return n;
+    }).catch(function (err) {
+      console.warn('[TeamChat] mark read', err);
+      return n;
+    });
+  }
+
+  async function loadReads() {
+    var client = getClient();
+    if (!client || !state.userId) return;
+    try {
+      var result = await client
+        .from('panel_chat_reads')
+        .select('thread,seen_at')
+        .eq('user_id', state.userId);
+      if (result.error) throw result.error;
+      (result.data || []).forEach(function (row) {
+        cacheThreadSeen(row.thread, new Date(row.seen_at).getTime() || 0);
+      });
+    } catch (err) {
+      console.warn('[TeamChat] reads', err);
+    }
   }
 
   function getDmSeenAt(peerId) {
-    var n = 0;
-    try { n = Number(localStorage.getItem(dmSeenKey(peerId)) || 0); } catch (e) {}
-    return n || 0;
-  }
-
-  function setDmSeenAt(peerId, ts) {
-    try { localStorage.setItem(dmSeenKey(peerId), String(ts || Date.now())); } catch (e) {}
+    return getThreadSeenAt(dmThreadId(state.userId, peerId));
   }
 
   function isDmUnread(peerId) {
@@ -87,22 +134,11 @@
         return t > max ? t : max;
       }, last);
     }
-    setDmSeenAt(peerId, last || Date.now());
-    updateBadge();
-  }
-
-  function clientSeenKey(clientId) {
-    return 'boxiesClientChatSeen:' + String(clientId || '');
+    persistThreadRead(dmThreadId(state.userId, peerId), last || Date.now());
   }
 
   function getClientSeenAt(clientId) {
-    var n = 0;
-    try { n = Number(localStorage.getItem(clientSeenKey(clientId)) || 0); } catch (e) {}
-    return n || 0;
-  }
-
-  function setClientSeenAt(clientId, ts) {
-    try { localStorage.setItem(clientSeenKey(clientId), String(ts || Date.now())); } catch (e) {}
+    return getThreadSeenAt('client:' + String(clientId || ''));
   }
 
   function isClientUnread(contact) {
@@ -131,8 +167,7 @@
         return t > max ? t : max;
       }, last);
     }
-    setClientSeenAt(clientId, last || Date.now());
-    updateBadge();
+    persistThreadRead('client:' + String(clientId), last || Date.now());
   }
 
   async function syncDmActivity() {
@@ -349,25 +384,16 @@
     return result.data || [];
   }
 
-  function seenStorageKey(scope) {
-    return 'boxiesChatSeenAt:' + (scope === 'clave' ? 'clave' : 'team');
-  }
-
   function getSeenAt(scope) {
-    var n = 0;
-    try { n = Number(localStorage.getItem(seenStorageKey(scope)) || 0); } catch (e) {}
-    // Migración suave del marcador único anterior
-    if (!n) {
-      try {
-        var legacy = Number(localStorage.getItem('boxiesChatSeenAt') || 0);
-        if (legacy) n = legacy;
-      } catch (e2) {}
-    }
+    var sc = scope === 'clave' ? 'clave' : 'team';
+    var n = getThreadSeenAt(sc);
+    if (n) return n;
+    try {
+      n = Number(localStorage.getItem('boxiesChatSeenAt:' + sc) || 0);
+      if (!n) n = Number(localStorage.getItem('boxiesChatSeenAt') || 0);
+      if (n) cacheThreadSeen(sc, n);
+    } catch (e) {}
     return n || 0;
-  }
-
-  function setSeenAt(scope, ts) {
-    try { localStorage.setItem(seenStorageKey(scope), String(ts || Date.now())); } catch (e) {}
   }
 
   function countUnread(scope) {
@@ -456,8 +482,7 @@
         return t > max ? t : max;
       }, 0);
     }
-    setSeenAt(sc, last || Date.now());
-    updateBadge();
+    persistThreadRead(sc, last || Date.now());
   }
 
   function renderMessage(m) {
@@ -1151,6 +1176,7 @@
   async function reload() {
     try {
       await loadClears();
+      await loadReads();
       state.messages = await fetchMessages();
       await syncClientThreadsFromDb();
       await syncDmActivity();
@@ -1176,28 +1202,46 @@
     }
   }
 
+  function applyRemoteRead(row) {
+    if (!row || !row.thread) return;
+    cacheThreadSeen(row.thread, new Date(row.seen_at).getTime() || Date.now());
+    updateBadge();
+    if (state.activeView === 'privados' || state.activeView === 'clients' || state.activeView === 'dm' || state.activeView === 'client') {
+      try { render(); } catch (e) {}
+    }
+  }
+
   function subscribe() {
     var client = getClient();
     if (!client || state.channel) return;
     try {
-      state.channel = client
-        .channel('panel-team-chat')
-        .on('postgres_changes', {
-          event: 'INSERT',
+      var channel = client.channel('panel-team-chat');
+      channel.on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'panel_team_messages'
+      }, function () {
+        reload();
+      });
+      channel.on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'panel_team_messages',
+        filter: 'thread=eq.team'
+      }, function () {
+        reload();
+      });
+      if (state.userId) {
+        channel.on('postgres_changes', {
+          event: '*',
           schema: 'public',
-          table: 'panel_team_messages'
-        }, function () {
-          reload();
-        })
-        .on('postgres_changes', {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'panel_team_messages',
-          filter: 'thread=eq.team'
-        }, function () {
-          reload();
-        })
-        .subscribe();
+          table: 'panel_chat_reads',
+          filter: 'user_id=eq.' + state.userId
+        }, function (payload) {
+          applyRemoteRead(payload && payload.new);
+        });
+      }
+      state.channel = channel.subscribe();
     } catch (e) {
       console.warn('[TeamChat] realtime', e);
     }
