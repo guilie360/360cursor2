@@ -32,7 +32,8 @@
     teamAccounts: [],
     awaitingPaymentsGate: false,
     clearedAt: { team: 0, clave: 0 }, // per-account watermarks (ms)
-    reads: {} // thread -> seen_at ms (synced across devices)
+    reads: {}, // thread -> seen_at ms (synced across devices)
+    clientThreadsDenied: false
   };
 
   function dmThreadId(a, b) {
@@ -1033,6 +1034,7 @@
   async function syncClientThreadsFromDb() {
     var client = getClient();
     if (!client) return;
+    if (state.clientThreadsDenied) return;
     try {
       var result = await client.rpc('panel_client_chat_threads', { p_limit: 40 });
       if (result.error) throw result.error;
@@ -1056,6 +1058,16 @@
       syncClientsTabVisibility();
       updateBadge();
     } catch (err) {
+      var msg = String((err && (err.message || err.error_description)) || err || '').toLowerCase();
+      if (
+        msg.indexOf('permiso') !== -1 ||
+        msg.indexOf('sesión') !== -1 ||
+        msg.indexOf('sesion') !== -1 ||
+        msg.indexOf('login') !== -1 ||
+        msg.indexOf('jwt') !== -1
+      ) {
+        state.clientThreadsDenied = true;
+      }
       console.warn('[TeamChat] client threads', err);
     }
   }

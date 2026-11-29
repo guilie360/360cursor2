@@ -358,7 +358,20 @@
     unlockForAdmin: unlockCard
   };
 
-  document.addEventListener('DOMContentLoaded', unlockCard);
-  var mo = new MutationObserver(unlockCard);
-  mo.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-panel-role', 'class'] });
+  /* Only watch body role/class — never subtree. Observing every class change
+   * in the document froze the panel after this module shipped. */
+  function scheduleUnlock() {
+    try { unlockCard(); } catch (eUnlock) {}
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scheduleUnlock);
+  } else {
+    scheduleUnlock();
+  }
+  try {
+    var mo = new MutationObserver(scheduleUnlock);
+    mo.observe(document.body, { attributes: true, attributeFilter: ['data-panel-role', 'class'] });
+  } catch (eMo) {
+    scheduleUnlock();
+  }
 })();

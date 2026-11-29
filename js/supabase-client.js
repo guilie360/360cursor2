@@ -437,7 +437,7 @@ function fetchHostedShowroomBySlug(slug) {
   var timer = setTimeout(function () {
     timedOut = true;
     if (controller) controller.abort();
-  }, 8000);
+  }, 2500);
   var fetchOpts = {
     method: 'POST',
     headers: {

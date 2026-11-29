@@ -1,7 +1,12 @@
-/* Cursor custom 360Preventa — landing / panel / cotizador (solo escritorio fino). */
+/* Cursor custom 360Preventa — landing / cotizador (solo escritorio fino). */
 (function () {
   if (window.__boxiesCursorLayer) return;
   window.__boxiesCursorLayer = true;
+
+  /* Panel login/workspace must keep the OS cursor — custom layer blocked clicks. */
+  try {
+    if (/\/panel_gestion(?:\/|$)/i.test(String(location.pathname || ''))) return;
+  } catch (_ePath) {}
 
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fine = matchMedia('(hover:hover) and (pointer:fine)').matches && !reduce;
