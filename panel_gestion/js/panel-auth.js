@@ -358,11 +358,13 @@
     PlatformAuth.createClient({ remember: AuthStoragePrefs.getRememberMe() });
     prefillSavedLogin();
     wireUi();
+    wireTeamInfoModal();
 
     try {
       var bootParams = new URLSearchParams(window.location.search || '');
       var signout = bootParams.get('signout');
       var nextAfter = bootParams.get('next') || '';
+      var openInfo = bootParams.get('mi-info') === '1';
       if (signout === '1') {
         await logout();
         try {
@@ -396,6 +398,14 @@
           return;
         }
         enterWorkspace();
+        if (openInfo) {
+          try {
+            var cleanInfo = new URL(window.location.href);
+            cleanInfo.searchParams.delete('mi-info');
+            window.history.replaceState({}, document.title, cleanInfo.pathname + cleanInfo.search + cleanInfo.hash);
+          } catch (eClean) {}
+          setTimeout(function () { openMyInfo(); }, 120);
+        }
       } else {
         leaveWorkspace();
       }
@@ -412,13 +422,168 @@
     } catch (e) {}
   }
 
+  function setTeamInfoStatus(msg, kind) {
+    var el = $('teamInfoStatus');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.classList.toggle('is-error', kind === 'error');
+    el.classList.toggle('is-ok', kind === 'ok');
+  }
+
+  function hideTeamInfoModal() {
+    var modal = $('teamInfoModal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  async function fillTeamInfoForm() {
+    var nameEl = $('teamInfoName');
+    var emailEl = $('teamInfoEmail');
+    var passEl = $('teamInfoPassword');
+    var pass2El = $('teamInfoPassword2');
+    if (passEl) passEl.value = '';
+    if (pass2El) pass2El.value = '';
+    setTeamInfoStatus('');
+
+    var client = PlatformAuth.getClient();
+    var session = await getSession();
+    var user = session && session.user;
+    if (!user) throw new Error('Sesión no disponible.');
+
+    var email = String(user.email || '').trim().toLowerCase();
+    if (emailEl) emailEl.value = email;
+
+    var name = '';
+    try {
+      var prof = await client.from('profiles')
+        .select('nombre_visible,nombre')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (prof.data) {
+        name = String(prof.data.nombre_visible || prof.data.nombre || '').trim();
+      }
+    } catch (eProf) {}
+    if (!name) {
+      var meta = user.user_metadata || {};
+      name = String(meta.nombre || meta.nombres || meta.name || meta.full_name || '').trim();
+    }
+    if (!name) {
+      try { name = localStorage.getItem('boxiesProfileName') || ''; } catch (eName) {}
+    }
+    if (nameEl) nameEl.value = name || '';
+  }
+
+  async function openMyInfo() {
+    var modal = $('teamInfoModal');
+    if (!modal) {
+      location.href = '/panel_gestion/?mi-info=1';
+      return;
+    }
+    try {
+      await fillTeamInfoForm();
+      modal.classList.remove('hidden');
+      var nameEl = $('teamInfoName');
+      if (nameEl) nameEl.focus();
+    } catch (err) {
+      setTeamInfoStatus((err && err.message) || 'No se pudo cargar tu información.', 'error');
+      modal.classList.remove('hidden');
+    }
+  }
+
+  async function saveMyInfo(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var name = String(($('teamInfoName') && $('teamInfoName').value) || '').trim();
+    var pass = String(($('teamInfoPassword') && $('teamInfoPassword').value) || '');
+    var pass2 = String(($('teamInfoPassword2') && $('teamInfoPassword2').value) || '');
+    if (!name) {
+      setTeamInfoStatus('Indica tu nombre.', 'error');
+      return;
+    }
+    if (pass || pass2) {
+      if (pass.length < 6) {
+        setTeamInfoStatus('La contraseña debe tener al menos 6 caracteres.', 'error');
+        return;
+      }
+      if (pass !== pass2) {
+        setTeamInfoStatus('Las contraseñas no coinciden.', 'error');
+        return;
+      }
+    }
+
+    var saveBtn = $('teamInfoSave');
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.dataset.label = saveBtn.dataset.label || saveBtn.textContent;
+      saveBtn.textContent = 'Guardando…';
+    }
+    setTeamInfoStatus('Guardando…');
+
+    try {
+      var client = PlatformAuth.getClient();
+      var session = await getSession();
+      var user = session && session.user;
+      if (!user) throw new Error('Sesión no disponible.');
+
+      var authPatch = {
+        data: {
+          nombre: name,
+          nombres: name,
+          name: name
+        }
+      };
+      if (pass) authPatch.password = pass;
+
+      var authRes = await client.auth.updateUser(authPatch);
+      if (authRes.error) throw authRes.error;
+
+      var profRes = await client.from('profiles').update({
+        nombre: name,
+        nombre_visible: name
+      }).eq('id', user.id);
+      if (profRes.error) throw profRes.error;
+
+      try { localStorage.setItem('boxiesProfileName', name); } catch (eLocal) {}
+      try {
+        var profileInput = $('profileDisplayName');
+        if (profileInput) profileInput.value = name;
+      } catch (eSync) {}
+
+      if ($('teamInfoPassword')) $('teamInfoPassword').value = '';
+      if ($('teamInfoPassword2')) $('teamInfoPassword2').value = '';
+      setTeamInfoStatus(pass ? 'Nombre y contraseña actualizados.' : 'Nombre actualizado.', 'ok');
+    } catch (err) {
+      console.error('[PanelAuth] my-info', err);
+      setTeamInfoStatus((err && err.message) || 'No se pudo guardar.', 'error');
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = saveBtn.dataset.label || 'Guardar';
+      }
+    }
+  }
+
+  function wireTeamInfoModal() {
+    var modal = $('teamInfoModal');
+    if (!modal || modal.dataset.bound === '1') return;
+    modal.dataset.bound = '1';
+    var form = $('teamInfoForm');
+    if (form) form.addEventListener('submit', saveMyInfo);
+    var close = function () { hideTeamInfoModal(); };
+    if ($('teamInfoClose')) $('teamInfoClose').addEventListener('click', close);
+    if ($('teamInfoCancel')) $('teamInfoCancel').addEventListener('click', close);
+    modal.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.id === 'teamInfoModal') close();
+    });
+  }
+
   window.PanelAuth = {
     boot: boot,
     loginWithPassword: loginWithPassword,
     loginWithGoogle: loginWithGoogle,
     logout: logout,
     endSession: endSession,
-    getSession: getSession
+    getSession: getSession,
+    openMyInfo: openMyInfo,
+    hideTeamInfoModal: hideTeamInfoModal
   };
 
   if (document.readyState === 'loading') {

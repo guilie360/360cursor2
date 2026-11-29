@@ -550,6 +550,23 @@ body.hunter-mode .portal{min-height:0}
 .client-cred-fields b{display:block;font-size:15px;font-weight:600;color:#fff;word-break:break-word;-webkit-user-select:text;user-select:text}
 .client-cred-hint{font-size:12px!important;color:rgba(255,255,255,.45)!important}
 
+/* Mi información (admin / hunter) */
+#teamInfoModal .team-info-dialog{max-width:480px;width:min(480px,94vw)}
+.team-info-form{display:grid;gap:14px;margin-top:14px}
+.team-info-form .field{display:grid;gap:6px;margin:0}
+.team-info-form label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.team-info-form input{
+  width:100%;box-sizing:border-box;min-height:44px;padding:10px 14px;
+  border:1px solid rgba(255,255,255,.14);border-radius:13px;background:rgba(0,0,0,.35);
+  color:#fff;font:500 15px/1.3 Manrope,system-ui,sans-serif
+}
+.team-info-form input[readonly]{opacity:.72;cursor:default;color:rgba(255,255,255,.78)}
+.team-info-form .login-password-wrap{position:relative}
+.team-info-form .login-password-wrap input{padding-right:48px}
+.team-info-status{min-height:1.2em;margin:0!important;font-size:13px!important}
+.team-info-status.is-error{color:#ff8f8f!important}
+.team-info-status.is-ok{color:#9ddeb0!important}
+
 /* ===== patch ===== */
 
 @media(max-width:520px){#pathChooser .visual-manual .visual-title{font-size:30px!important}}

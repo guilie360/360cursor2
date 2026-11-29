@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/shared/css/site-chrome.css?v=9">
   <link rel="stylesheet" href="/shared/css/global-nav.css?v=14">
   <link rel="stylesheet" href="css/base.css?v=panel75">
-  <link rel="stylesheet" href="css/patches.css?v=panel77">
+  <link rel="stylesheet" href="css/patches.css?v=panel78">
 </head>
 <body class="portal-mode">
 <div id="teamChatPopup" class="portal-hidden" role="dialog" aria-modal="false" aria-label="Chat del equipo">
@@ -547,6 +547,38 @@
  </div>
 </div>
 
+<div class="order-modal hidden" id="teamInfoModal" role="dialog" aria-modal="true" aria-labelledby="teamInfoTitle">
+ <div class="order-dialog order-dialog--compact team-info-dialog">
+  <button class="order-dialog-close" id="teamInfoClose" type="button" aria-label="Cerrar">×</button>
+  <div class="eyebrow">360PREVENTA · EQUIPO</div>
+  <h2 id="teamInfoTitle">Mi información</h2>
+  <p class="desc">Puedes actualizar tu nombre y contraseña. El correo no se modifica.</p>
+  <form id="teamInfoForm" class="team-info-form" autocomplete="off">
+   <div class="field"><label for="teamInfoName">Nombre</label><input id="teamInfoName" type="text" autocomplete="name" required maxlength="120"></div>
+   <div class="field"><label for="teamInfoEmail">Correo</label><input id="teamInfoEmail" type="email" readonly tabindex="-1"></div>
+   <div class="field">
+    <label for="teamInfoPassword">Nueva contraseña</label>
+    <div class="login-password-wrap">
+     <input id="teamInfoPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Dejar vacío para no cambiar">
+     <button type="button" class="login-password-toggle" data-password-toggle="teamInfoPassword" aria-label="Mostrar contraseña"></button>
+    </div>
+   </div>
+   <div class="field">
+    <label for="teamInfoPassword2">Confirmar contraseña</label>
+    <div class="login-password-wrap">
+     <input id="teamInfoPassword2" type="password" autocomplete="new-password" minlength="6" placeholder="Repite la nueva contraseña">
+     <button type="button" class="login-password-toggle" data-password-toggle="teamInfoPassword2" aria-label="Mostrar contraseña"></button>
+    </div>
+   </div>
+   <p class="desc team-info-status" id="teamInfoStatus" aria-live="polite"></p>
+   <div class="actions summary-actions">
+    <button class="btn primary" type="submit" id="teamInfoSave">Guardar</button>
+    <button class="btn" type="button" id="teamInfoCancel">Cerrar</button>
+   </div>
+  </form>
+ </div>
+</div>
+
 <div class="order-modal hidden" id="orderModal" role="dialog" aria-modal="true" aria-labelledby="orderTitle">
  <div class="order-dialog order-dialog--compact">
   <button class="order-dialog-close" id="modalClose" type="button" aria-label="Cerrar">×</button>
@@ -634,7 +666,7 @@
 <script src="/shared/js/fullscreen-persist.js?v=9"></script>
 <script src="/shared/js/nav-no-status.js?v=2"></script>
 <script src="/shared/js/page-transit.js?v=6"></script>
-<script src="/shared/js/global-nav.js?v=29"></script>
+<script src="/shared/js/global-nav.js?v=30"></script>
 <script src="/js/shared/quote-pdf.js?v=3"></script>
 <script src="js/quotes-store.js?v=6"></script>
 <script src="js/payments-paddle.js?v=29"></script>
@@ -642,7 +674,7 @@
 <script src="js/paddle-countries.js?v=2"></script>
 <script src="js/app.js?v=fs41"></script>
 <script src="/shared/js/password-toggle.js?v=1"></script>
-<script src="js/panel-auth.js?v=8"></script>
+<script src="js/panel-auth.js?v=9"></script>
 <script src="js/team-chat.js?v=13"></script>
 <script src="js/admin-push.js?v=1"></script>
 <script src="js/payments-stripe.js?v=1"></script>

@@ -142,7 +142,8 @@
         { action: 'go-home', label: 'Inicio', n: '01' },
         { action: 'go-demo', label: 'Ver demo', n: '02' },
         { action: 'panel-home', label: 'Panel de gestión', n: '03' },
-        { action: 'logout', label: 'Salir', n: '04' }
+        { action: 'my-info', label: 'Mi información', n: '04' },
+        { action: 'logout', label: 'Salir', n: '05' }
       ];
     }
     var links = [
@@ -244,6 +245,7 @@
           type: 'button',
           'data-cursor': item.action === 'logout' ? 'SALIR'
             : item.action === 'panel-home' ? 'PANEL'
+            : item.action === 'my-info' ? 'INFO'
             : item.action === 'client-chat' ? 'CHAT'
             : item.label.toUpperCase().split(' ')[0]
         }, item.label + ' <span>' + item.n + '</span>');
@@ -253,6 +255,7 @@
         else if (item.action === 'miperfil-home') btn.setAttribute('data-nav-miperfil-home', '1');
         else if (item.action === 'go-demo') btn.setAttribute('data-nav-go-demo', '1');
         else if (item.action === 'panel-home') btn.setAttribute('data-nav-panel-home', '1');
+        else if (item.action === 'my-info') btn.setAttribute('data-nav-my-info', '1');
         else if (item.action === 'client-chat') btn.setAttribute('data-nav-client-chat', '1');
         else {
           btn.setAttribute('data-href', item.href);
@@ -436,6 +439,20 @@
       goKeepFs('/#demo');
     }
 
+    function openMyInfo() {
+      close();
+      try {
+        if (window.PanelAuth && typeof window.PanelAuth.openMyInfo === 'function') {
+          window.PanelAuth.openMyInfo();
+          return;
+        }
+      } catch (e) {}
+      try {
+        if (window.BoxiesPageTransit) window.BoxiesPageTransit.markPending();
+      } catch (e2) {}
+      location.href = '/panel_gestion/?mi-info=1';
+    }
+
     function goPanelHome() {
       close();
       try {
@@ -538,6 +555,12 @@
       if (e.target.closest('[data-nav-panel-home]')) {
         e.preventDefault();
         goPanelHome();
+        return;
+      }
+      if (e.target.closest('[data-nav-my-info]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        openMyInfo();
         return;
       }
       if (e.target.closest('[data-nav-client-chat]')) {
