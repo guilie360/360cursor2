@@ -2617,3 +2617,42 @@ select option:active{
 .login-screen .login-submit::after{display:none!important;opacity:0!important;animation:none!important}
 .login-screen .login-foot{color:#666!important}
 .login-screen #rememberLogin{accent-color:#ddd}
+
+/* Login must stay clickable: no magnetic shift / custom cursor over the form */
+.login-screen .mag,
+.login-screen .mag:hover,
+.login-screen .mag:active{
+  transform:none!important;
+}
+html.has-cur .login-screen,
+html.has-cur .login-screen *,
+html.has-cur .login-screen a,
+html.has-cur .login-screen button,
+html.has-cur .login-screen [role="button"],
+html.has-cur .login-screen label,
+html.has-cur .login-screen input,
+html.has-cur .login-screen .btn{
+  cursor:auto!important;
+}
+html.has-cur .login-screen button,
+html.has-cur .login-screen .login-submit,
+html.has-cur .login-screen .login-google,
+html.has-cur .login-screen .login-home-logo,
+html.has-cur .login-screen .login-back-arrow,
+html.has-cur .login-screen .login-password-toggle{
+  cursor:pointer!important;
+}
+html.has-cur .login-screen input,
+html.has-cur .login-screen textarea{
+  cursor:text!important;
+}
+html.has-cur body:has(.login-screen:not(.portal-hidden)) .cur,
+html.has-cur body:has(.login-screen:not(.portal-hidden)) .cur-dot{
+  display:none!important;
+  opacity:0!important;
+}
+.login-screen .login-error:not(:empty){
+  color:#f0a090!important;
+  font-weight:600;
+  margin-top:14px;
+}

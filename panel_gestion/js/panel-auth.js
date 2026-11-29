@@ -167,10 +167,17 @@
     PlatformAuth.createClient({ remember: !!remember });
 
     var email = await resolveLoginEmail(emailOrLogin);
-    var result = await PlatformAuth.getClient().auth.signInWithPassword({
-      email: email,
-      password: password
-    });
+    var result = await Promise.race([
+      PlatformAuth.getClient().auth.signInWithPassword({
+        email: email,
+        password: password
+      }),
+      new Promise(function (_, reject) {
+        setTimeout(function () {
+          reject(new Error('La conexión tardó demasiado. Inténtalo de nuevo.'));
+        }, 15000);
+      })
+    ]);
     if (result.error) throw result.error;
     if (email) AuthStoragePrefs.setSavedLogin(email);
     return result.data.session;
@@ -286,38 +293,63 @@
     if (remember) remember.checked = AuthStoragePrefs.getRememberMe();
   }
 
+  async function handlePasswordLogin(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    if (busy) return;
+    setError('');
+    var email = ($('loginEmail') && $('loginEmail').value) || '';
+    var password = ($('loginPassword') && $('loginPassword').value) || '';
+    var remember = !!($('rememberLogin') && $('rememberLogin').checked);
+    if (!String(email).trim() || !String(password)) {
+      setError('Ingresa correo y contraseña.');
+      return;
+    }
+    setBusy(true);
+    try {
+      var session = await loginWithPassword(email, password, remember);
+      var rol = await Promise.race([
+        loadAndApplyRole(session && session.user && session.user.id),
+        new Promise(function (_, reject) {
+          setTimeout(function () {
+            reject(new Error('No se pudo cargar el perfil. Inténtalo de nuevo.'));
+          }, 12000);
+        })
+      ]);
+      if (rol === 'cliente') {
+        redirectClienteHome();
+        return;
+      }
+      enterWorkspace();
+    } catch (err) {
+      console.error('[PanelAuth] login', err);
+      setError(friendlyAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function wireUi() {
     var form = $('loginForm');
     if (form) {
       form.noValidate = false;
-      form.addEventListener('submit', async function (e) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (busy) return;
-        setError('');
-        var email = ($('loginEmail') && $('loginEmail').value) || '';
-        var password = ($('loginPassword') && $('loginPassword').value) || '';
-        var remember = !!($('rememberLogin') && $('rememberLogin').checked);
-        if (!String(email).trim() || !String(password)) {
-          setError('Ingresa correo y contraseña.');
-          return;
-        }
-        setBusy(true);
-        try {
-          var session = await loginWithPassword(email, password, remember);
-          var rol = await loadAndApplyRole(session && session.user && session.user.id);
-          if (rol === 'cliente') {
-            redirectClienteHome();
+      form.addEventListener('submit', handlePasswordLogin, true);
+      var submitBtn = form.querySelector('.login-submit') || $('loginSubmit');
+      if (submitBtn) {
+        submitBtn.addEventListener('click', function (e) {
+          /* Backup if magnetic UI / overlays swallow the native submit */
+          if (busy) {
+            e.preventDefault();
             return;
           }
-          enterWorkspace();
-        } catch (err) {
-          console.error('[PanelAuth] login', err);
-          setError(friendlyAuthError(err));
-        } finally {
-          setBusy(false);
-        }
-      }, true);
+          if (typeof form.requestSubmit === 'function') {
+            e.preventDefault();
+            form.requestSubmit();
+          }
+        }, true);
+      }
     }
 
     var google = $('googleLogin');

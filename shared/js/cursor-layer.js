@@ -13,6 +13,7 @@
   function bindMag(root) {
     (root ? root.querySelectorAll('.mag') : $$('.mag')).forEach(function (b) {
       if (b.dataset.magBound === '1') return;
+      if (b.closest && b.closest('.login-screen, #loginScreen, #loginForm')) return;
       b.dataset.magBound = '1';
       b.addEventListener('pointermove', function (e) {
         var r = b.getBoundingClientRect();

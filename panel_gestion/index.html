@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/shared/css/site-chrome.css?v=9">
   <link rel="stylesheet" href="/shared/css/global-nav.css?v=14">
   <link rel="stylesheet" href="css/base.css?v=panel75">
-  <link rel="stylesheet" href="css/patches.css?v=panel85">
+  <link rel="stylesheet" href="css/patches.css?v=panel86">
 </head>
 <body class="portal-mode">
 <div id="teamChatPopup" class="portal-hidden" role="dialog" aria-modal="false" aria-label="Chat del equipo">
@@ -63,12 +63,12 @@
 
 <section class="login-screen" id="loginScreen">
  <div class="login-card">
-  <button type="button" class="login-home-logo mag" data-href="/" aria-label="Volver a 360Preventa" data-cursor="INICIO">
+  <button type="button" class="login-home-logo" data-href="/" aria-label="Volver a 360Preventa">
    <img src="assets/logo.png" alt="360Preventa">
   </button>
   <h1 class="login-wordmark">BOXIES</h1>
   <p class="login-subtitle"><strong>360PREVENTA</strong> · PANEL DE GESTIÓN</p>
-  <button class="login-google mag" id="googleLogin" type="button" data-cursor="GOOGLE">Continuar con Google</button>
+  <button class="login-google" id="googleLogin" type="button">Continuar con Google</button>
   <div class="login-divider">o</div>
   <form id="loginForm">
    <div class="login-field">
@@ -83,10 +83,10 @@
     </div>
    </div>
    <label style="display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px;text-align:left;margin:17px 0"><input type="checkbox" id="rememberLogin"> Recordarme</label>
-   <button class="login-submit mag" type="submit" data-cursor="ENTRAR">Iniciar sesión</button>
+   <button class="login-submit" type="submit" id="loginSubmit">Iniciar sesión</button>
    <div class="login-error" id="loginError"></div>
   </form>
-  <a class="login-back-arrow mag" href="/login/" aria-label="Volver a elegir Cliente o Equipo" data-cursor="VOLVER" title="Volver">
+  <a class="login-back-arrow" href="/login/" aria-label="Volver a elegir Cliente o Equipo" title="Volver">
    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
   </a>
  </div>
@@ -709,11 +709,11 @@
 <script src="js/paddle-countries.js?v=2"></script>
 <script src="js/app.js?v=fs45"></script>
 <script src="/shared/js/password-toggle.js?v=1"></script>
-<script src="js/panel-auth.js?v=11"></script>
+<script src="js/panel-auth.js?v=12"></script>
 <script src="js/team-chat.js?v=21"></script>
 <script src="js/admin-push.js?v=3"></script>
 <script src="js/payments-stripe.js?v=1"></script>
-<script src="/shared/js/cursor-layer.js?v=3"></script>
+<script src="/shared/js/cursor-layer.js?v=4"></script>
 <script src="js/visual-layer.js"></script>
 
 <script src="js/google-drive.js"></script>
