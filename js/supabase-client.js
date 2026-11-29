@@ -317,16 +317,34 @@ function handoffHostedShowroomGate(row) {
       'html.hosted-showroom-gate #globalFullscreenBtn,' +
       'html.hosted-showroom-gate [data-nav-fullscreen]{' +
       'display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important}' +
-      '.hsg-root{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;' +
-      'background:radial-gradient(1200px 700px at 50% -10%,rgba(255,255,255,.05),transparent 55%),#050505;}' +
-      '.hsg-card{width:min(720px,calc(100% - 40px));text-align:center;padding:48px 28px}' +
-      '.hsg-title{margin:0 0 36px;font:400 clamp(52px,11vw,92px)/1.02 Italiana,Georgia,serif;color:#fff;' +
+      /* Mirror landing demo-page composition */
+      '.hsg-root{position:fixed;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;' +
+      'overflow:hidden;background:radial-gradient(ellipse at 50% 42%,rgba(255,255,255,.055),transparent 48%),#0b0b0b}' +
+      '.hsg-root::before{content:"";position:absolute;inset:0;' +
+      'background:linear-gradient(115deg,rgba(0,0,0,.68),transparent 55%,rgba(0,0,0,.4));pointer-events:none}' +
+      '.hsg-inner{position:relative;z-index:1;width:min(1100px,84vw);text-align:center;padding:30px}' +
+      '.hsg-eyebrow{margin:0 0 28px;color:rgba(190,174,151,.95);font:500 10px/1 Manrope,Arial,sans-serif;' +
+      'letter-spacing:4px;text-transform:uppercase}' +
+      '.hsg-title{margin:0;font:400 clamp(52px,9vw,112px)/1.02 Italiana,Georgia,serif;color:#f5f2ec;' +
       'letter-spacing:.01em}' +
-      '.hsg-btn{appearance:none;-webkit-appearance:none;min-width:168px;display:inline-flex;align-items:center;' +
-      'justify-content:center;border:1px solid rgba(190,174,151,.55);background:rgba(10,10,10,.45);color:#f5f2ec;' +
-      'border-radius:0;padding:16px 28px;font:500 11px/1 Manrope,Arial,sans-serif;letter-spacing:.22em;' +
-      'text-transform:uppercase;cursor:pointer;transition:background .25s,border-color .25s,color .25s}' +
-      '.hsg-btn:hover{background:rgba(5,5,5,.92);border-color:rgba(190,174,151,.85);color:#fff}' +
+      '.hsg-actions{position:absolute;z-index:2;left:0;right:0;bottom:0;display:flex;align-items:center;' +
+      'justify-content:space-between;padding:clamp(22px,4vw,48px)}' +
+      '.hsg-back{width:52px;height:52px;display:grid;place-items:center;border:1px solid rgba(190,174,151,.35);' +
+      'background:rgba(10,10,10,.35);color:#f5f2ec;border-radius:13px;cursor:pointer;' +
+      'transition:background .25s,border-color .25s,transform .25s}' +
+      '.hsg-back svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.4;' +
+      'stroke-linecap:round;stroke-linejoin:round}' +
+      '.hsg-explore{appearance:none;-webkit-appearance:none;min-width:150px;display:inline-flex;' +
+      'align-items:center;justify-content:center;padding:16px 21px;border:1px solid rgba(190,174,151,.55);' +
+      'background:rgba(10,10,10,.45);color:#f5f2ec;border-radius:13px;font:500 10px/1 Manrope,Arial,sans-serif;' +
+      'letter-spacing:2.5px;text-transform:uppercase;cursor:pointer;' +
+      'transition:background .25s,border-color .25s,color .25s}' +
+      '@media(hover:hover){.hsg-back:hover{background:rgba(255,255,255,.08);border-color:#fff;transform:translateX(-3px)}' +
+      '.hsg-explore:hover{background:#fff;color:#111;border-color:#fff}}' +
+      '@media(max-width:600px){.hsg-inner{width:92vw;padding:20px}' +
+      '.hsg-title{font-size:clamp(44px,12vw,72px)}.hsg-eyebrow{font-size:9px;letter-spacing:3px}' +
+      '.hsg-actions{padding:20px}.hsg-back{width:48px;height:48px}' +
+      '.hsg-explore{min-width:132px;padding:15px 17px}}' +
       '.hsg-loader{position:fixed;inset:0;display:none;align-items:center;justify-content:center;' +
       'flex-direction:column;gap:18px;background:#050505;z-index:5}' +
       '.hsg-loader.is-on{display:flex}' +
@@ -337,7 +355,8 @@ function handoffHostedShowroomGate(row) {
       '.hsg-stage{position:fixed;inset:0;display:none;background:#000;z-index:4}' +
       '.hsg-stage.is-on{display:block}' +
       '.hsg-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}' +
-      '.hsg-fallback{display:none;margin-top:18px}' +
+      '.hsg-fallback{display:none;position:absolute;z-index:3;left:50%;bottom:110px;transform:translateX(-50%);' +
+      'text-align:center;width:min(420px,90vw)}' +
       '.hsg-fallback.is-on{display:block}' +
       '.hsg-fallback a{color:#fff;font:600 13px Manrope,Arial,sans-serif}';
     document.head.appendChild(style);
@@ -345,12 +364,18 @@ function handoffHostedShowroomGate(row) {
     var root = document.createElement('div');
     root.className = 'hsg-root';
     root.innerHTML =
-      '<div class="hsg-card">' +
+      '<div class="hsg-inner">' +
+        '<p class="hsg-eyebrow">SHOWROOM VIRTUAL</p>' +
         '<h1 class="hsg-title"></h1>' +
-        '<button type="button" class="hsg-btn" id="hsgStart">Iniciar</button>' +
-        '<div class="hsg-fallback" id="hsgFallback">' +
-          '<a id="hsgOpenLink" href="#" target="_blank" rel="noopener">Abrir showroom</a>' +
-        '</div>' +
+      '</div>' +
+      '<div class="hsg-actions">' +
+        '<button type="button" class="hsg-back" id="hsgBack" aria-label="Volver a 360Preventa" title="Volver">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>' +
+        '</button>' +
+        '<button type="button" class="hsg-explore" id="hsgStart">EXPLORAR</button>' +
+      '</div>' +
+      '<div class="hsg-fallback" id="hsgFallback">' +
+        '<a id="hsgOpenLink" href="#" target="_blank" rel="noopener">Abrir showroom</a>' +
       '</div>';
     root.querySelector('.hsg-title').textContent = title;
 
@@ -377,6 +402,7 @@ function handoffHostedShowroomGate(row) {
     document.body.appendChild(stage);
 
     var startBtn = document.getElementById('hsgStart');
+    var backBtn = document.getElementById('hsgBack');
     var fallback = document.getElementById('hsgFallback');
     var openLink = document.getElementById('hsgOpenLink');
     if (openLink) openLink.href = embedUrl || '#';
@@ -384,13 +410,8 @@ function handoffHostedShowroomGate(row) {
     function showFallback(msg) {
       loader.classList.remove('is-on');
       stage.classList.remove('is-on');
-      if (msg) {
-        var p = loader.querySelector('p');
-        /* keep spinner text unused; message goes near CTA */
-        void p;
-      }
-      if (fallback) fallback.classList.add('is-on');
       root.style.display = 'flex';
+      if (fallback) fallback.classList.add('is-on');
       if (msg && fallback) {
         var note = fallback.querySelector('.hsg-fallback-note');
         if (!note) {
@@ -436,6 +457,11 @@ function handoffHostedShowroomGate(row) {
     }
 
     if (startBtn) startBtn.addEventListener('click', startTour);
+    if (backBtn) {
+      backBtn.addEventListener('click', function () {
+        try { window.location.href = '/'; } catch (_eBack) { window.location.assign('/'); }
+      });
+    }
 
     function stripChrome() {
       var kill = document.querySelectorAll(
