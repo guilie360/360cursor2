@@ -128,20 +128,49 @@ Deno.serve(async (req) => {
     (Deno.env.get("ADMIN_ALERT_EMAIL") || "").trim() ||
     (cfg.admin_alert_email || "").trim();
 
-  if (alertEmail) {
-    let allowEmail = true;
-    const { data: throttle } = await admin
-      .from("panel_client_chat_email_throttle")
-      .select("last_email_at")
-      .eq("client_id", clientId)
-      .maybeSingle();
-    if (throttle?.last_email_at) {
-      const last = new Date(String(throttle.last_email_at)).getTime();
-      if (Number.isFinite(last) && Date.now() - last < cooldownMin * 60 * 1000) {
-        allowEmail = false;
-      }
-    }
+  const { data: throttle } = await admin
+    .from("panel_client_chat_email_throttle")
+    .select("last_email_at, last_push_at")
+    .eq("client_id", clientId)
+    .maybeSingle();
 
+  const withinCooldown = (iso: unknown) => {
+    if (!iso) return false;
+    const last = new Date(String(iso)).getTime();
+    return Number.isFinite(last) && Date.now() - last < cooldownMin * 60 * 1000;
+  };
+
+  /* Destinatarios push: owners/members del hilo; si no hay, admins */
+  async function recipientUserIds(): Promise<string[]> {
+    const { data: members } = await admin
+      .from("panel_client_chat_members")
+      .select("user_id")
+      .eq("client_id", clientId);
+    const ids = (members || []).map((m) => String(m.user_id)).filter(Boolean);
+    if (ids.length) return [...new Set(ids)];
+
+    const { data: admins } = await admin
+      .from("profiles")
+      .select("id,rol")
+      .in("rol", ["admin", "super_admin", "Admin", "ADMIN"]);
+    const adminIds = (admins || [])
+      .filter((p) => ["admin", "super_admin"].includes(String(p.rol || "").toLowerCase()))
+      .map((p) => String(p.id));
+    if (adminIds.length) {
+      await admin.from("panel_client_chat_members").upsert(
+        adminIds.map((id) => ({
+          client_id: clientId,
+          user_id: id,
+          role: "owner",
+        })),
+        { onConflict: "client_id,user_id" },
+      );
+    }
+    return [...new Set(adminIds)];
+  }
+
+  if (alertEmail) {
+    const allowEmail = !withinCooldown(throttle?.last_email_at);
     if (allowEmail) {
       const apiKey = Deno.env.get("RESEND_API_KEY") || "";
       if (!apiKey) {
@@ -181,6 +210,7 @@ Deno.serve(async (req) => {
           await admin.from("panel_client_chat_email_throttle").upsert({
             client_id: clientId,
             last_email_at: new Date().toISOString(),
+            last_push_at: throttle?.last_push_at || null,
           });
         }
       }
@@ -198,12 +228,20 @@ Deno.serve(async (req) => {
     (cfg.vapid_subject || "").trim() ||
     "mailto:admin@360preventa.com";
 
-  if (vapidPublic && vapidPrivate) {
+  const allowPush = !withinCooldown(throttle?.last_push_at);
+  if (vapidPublic && vapidPrivate && allowPush) {
     try {
       webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
-      const { data: subs } = await admin
+      const allowed = await recipientUserIds();
+      let subQuery = admin
         .from("panel_admin_push_subscriptions")
-        .select("id, endpoint, p256dh, auth");
+        .select("id, endpoint, p256dh, auth, user_id");
+      if (allowed.length) {
+        subQuery = subQuery.in("user_id", allowed);
+      } else {
+        subQuery = subQuery.limit(0);
+      }
+      const { data: subs } = await subQuery;
       for (const sub of subs || []) {
         try {
           await webpush.sendNotification(
@@ -227,6 +265,13 @@ Deno.serve(async (req) => {
             await admin.from("panel_admin_push_subscriptions").delete().eq("id", sub.id);
           }
         }
+      }
+      if (pushed) {
+        await admin.from("panel_client_chat_email_throttle").upsert({
+          client_id: clientId,
+          last_email_at: throttle?.last_email_at || (emailed ? new Date().toISOString() : null),
+          last_push_at: new Date().toISOString(),
+        });
       }
     } catch (err) {
       console.warn("[notify-admin-chat] vapid", err);

@@ -92,6 +92,18 @@
     return r === 'admin' || r === 'super_admin';
   }
 
+  function canSeeClients() {
+    return isAdmin() || Object.keys(state.clientContacts || {}).length > 0;
+  }
+
+  function syncClientsTabVisibility() {
+    var tab = $('chatClientsTab');
+    var popup = $('teamChatPopup');
+    var show = canSeeClients();
+    if (tab) tab.classList.toggle('portal-hidden', !show);
+    if (popup) popup.classList.toggle('has-clients-tab', show);
+  }
+
   function escapeHtml(v) {
     return String(v || '').replace(/[&<>"']/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
@@ -118,6 +130,8 @@
   function visibleMessages() {
     return (state.messages || []).filter(function (m) {
       if (isClearedForMe(m)) return false;
+      /* Equipo = comunicados; nunca tarjetas client_chat */
+      if (m.kind === 'client_chat') return false;
       var key = isKeyKind(m.kind);
       return state.activeView === 'clave' ? key : !key;
     });
@@ -212,6 +226,7 @@
     var lastSeen = getSeenAt(scope);
     return (state.messages || []).filter(function (m) {
       if (isClearedForMe(m)) return false;
+      if (m.kind === 'client_chat') return false;
       if (scopeForMessage(m) !== scope) return false;
       if (m.sender_id === state.userId) return false;
       return new Date(m.created_at).getTime() > lastSeen;
@@ -221,20 +236,26 @@
   function updateBadge() {
     var badge = $('chatUnreadBadge');
     var team = $('teamChatUnread');
+    var clave = $('claveChatUnread');
+    var clients = $('clientsChatUnread');
     var teamN = countUnread('team');
     var claveN = countUnread('clave');
-    var total = teamN + claveN;
+    var clientsN = Object.keys(state.clientContacts || {}).length ? 0 : 0;
+    var total = teamN + claveN + clientsN;
 
     if (badge) {
       badge.textContent = total > 99 ? '99+' : String(total);
       badge.style.display = total ? 'block' : 'none';
     }
-    // Equipo solo cuenta mensajes de Equipo (nunca Clave dinámica)
     if (team) {
       team.textContent = String(teamN);
       team.style.display = teamN ? 'inline-block' : 'none';
     }
-    // Badge en opción / botón de Clave dinámica
+    if (clave) {
+      clave.textContent = String(claveN);
+      clave.style.display = claveN ? 'inline-block' : 'none';
+    }
+    if (clients) clients.style.display = 'none';
     updateClaveBadges(claveN);
   }
 
@@ -317,20 +338,7 @@
         '</div>';
     }
 
-    if (m.kind === 'client_chat') {
-      cls += ' is-client-chat';
-      var cName = meta.client_name || m.sender_name || 'Cliente';
-      var cId = meta.client_id || m.sender_id || '';
-      bodyHtml =
-        '<p><strong>' + escapeHtml(cName) + '</strong> · chat cliente</p>' +
-        '<p>' + escapeHtml(m.body || 'Quiere chatear contigo.') + '</p>';
-      if (isAdmin() && cId) {
-        actions =
-          '<div class="chat-msg-actions">' +
-            '<button type="button" class="btn" data-open-client-chat="' + escapeHtml(cId) + '" data-client-name="' + escapeHtml(cName) + '">Abrir chat</button>' +
-          '</div>';
-      }
-    }
+    /* kind client_chat ya no se muestra en Equipo (filtrado en visibleMessages) */
 
     return (
       '<div class="' + cls + '" data-msg-id="' + escapeHtml(m.id) + '">' +
@@ -347,28 +355,58 @@
   function setChrome() {
     var title = $('chatPopupTitle');
     var input = $('teamChatInput');
+    var form = $('teamChatForm');
     var teamTab = $('chatTeamTab');
-    var directTab = $('chatDirectTab');
-    var panel = $('chatRecipientPanel');
+    var clientsTab = $('chatClientsTab');
+    var claveTab = $('chatClaveTab');
     var onClave = state.activeView === 'clave';
     var onClient = state.activeView === 'client';
+    var onClientsInbox = state.activeView === 'clients';
 
     if (title) {
       if (onClient) title.textContent = state.clientName ? ('Cliente · ' + state.clientName) : 'Chat cliente';
+      else if (onClientsInbox) title.textContent = 'Clientes';
       else if (onClave) title.textContent = 'Clave dinámica';
       else title.textContent = 'Equipo';
     }
+    if (form) form.style.display = onClientsInbox ? 'none' : '';
     if (input) {
       input.placeholder = onClient
         ? 'Responder al cliente…'
         : onClave
           ? 'Mensajes de Clave dinámica…'
-          : 'Escribe un mensaje…';
-      input.disabled = false;
+          : 'Escribe un comunicado al equipo…';
+      input.disabled = !!onClientsInbox;
     }
-    if (teamTab) teamTab.classList.toggle('active', !onClave && !onClient && (!panel || panel.classList.contains('portal-hidden')));
-    if (directTab) directTab.classList.toggle('active', !!(panel && !panel.classList.contains('portal-hidden')));
+    if (teamTab) teamTab.classList.toggle('active', state.activeView === 'team');
+    if (clientsTab) clientsTab.classList.toggle('active', onClient || onClientsInbox);
+    if (claveTab) claveTab.classList.toggle('active', onClave);
+    ensureClientToolbar();
     ensureRequestButton();
+    syncClientsTabVisibility();
+  }
+
+  function renderClientsInbox() {
+    var box = $('teamChatMessages');
+    if (!box) return;
+    var contacts = collectClientContacts();
+    if (!contacts.length) {
+      box.innerHTML = '<p class="desc">Cuando un cliente escriba desde Mi perfil, aparecerá aquí para ti.</p>';
+      return;
+    }
+    box.innerHTML =
+      '<div class="chat-clients-inbox">' +
+      contacts.map(function (c) {
+        var active = state.activeView === 'client' && state.clientId === c.id ? ' active' : '';
+        return (
+          '<button type="button" class="chat-client-row' + active + '" data-open-client-chat="' +
+            escapeHtml(c.id) + '" data-client-name="' + escapeHtml(c.name || 'Cliente') + '">' +
+            '<b>' + escapeHtml(c.name || 'Cliente') + '</b>' +
+            '<small>' + escapeHtml(c.lastBody || 'Abrir conversación') + '</small>' +
+          '</button>'
+        );
+      }).join('') +
+      '</div>';
   }
 
   function render() {
@@ -379,12 +417,25 @@
     }
     var box = $('teamChatMessages');
     if (!box) return;
+    if (state.activeView === 'clients') {
+      renderClientsInbox();
+      setChrome();
+      updateBadge();
+      return;
+    }
     if (state.activeView === 'client') {
       var clientList = state.clientMessages || [];
+      var toolbar =
+        '<div class="chat-client-toolbar">' +
+          '<button type="button" class="btn" id="chatClientsBack">← Clientes</button>' +
+          (isAdmin()
+            ? '<button type="button" class="btn" id="chatInviteOpen">Invitar</button>'
+            : '') +
+        '</div>';
       if (!clientList.length) {
-        box.innerHTML = '<p class="desc">Todavía no hay mensajes con este cliente.</p>';
+        box.innerHTML = toolbar + '<p class="desc">Todavía no hay mensajes con este cliente.</p>';
       } else {
-        box.innerHTML = clientList.map(renderMessage).join('');
+        box.innerHTML = toolbar + clientList.map(renderMessage).join('');
         box.scrollTop = box.scrollHeight;
       }
       setChrome();
@@ -395,7 +446,7 @@
     if (!list.length) {
       box.innerHTML = state.activeView === 'clave'
         ? '<p class="desc">Todavía no hay solicitudes de Clave dinámica.</p>'
-        : '<p class="desc">Todavía no hay mensajes en el equipo.</p>';
+        : '<p class="desc">Comunicados del equipo. Los chats de clientes están en la pestaña Clientes.</p>';
     } else {
       box.innerHTML = list.map(renderMessage).join('');
       box.scrollTop = box.scrollHeight;
@@ -424,25 +475,19 @@
     } catch (e) {}
   }
 
-  function rememberClientContact(clientId, clientName, lastAt) {
+  function rememberClientContact(clientId, clientName, lastAt, lastBody) {
     if (!clientId) return;
     var prev = state.clientContacts[clientId] || {};
     state.clientContacts[clientId] = {
       id: clientId,
       name: clientName || prev.name || 'Cliente',
-      lastAt: lastAt || prev.lastAt || new Date().toISOString()
+      lastAt: lastAt || prev.lastAt || new Date().toISOString(),
+      lastBody: lastBody != null ? lastBody : (prev.lastBody || '')
     };
     saveClientContacts();
   }
 
   function collectClientContacts() {
-    (state.messages || []).forEach(function (m) {
-      if (m.kind !== 'client_chat') return;
-      var meta = m.meta || {};
-      var id = String(meta.client_id || m.sender_id || '');
-      if (!id) return;
-      rememberClientContact(id, meta.client_name || m.sender_name || 'Cliente', m.created_at);
-    });
     if (state.clientId) {
       rememberClientContact(state.clientId, state.clientName, new Date().toISOString());
     }
@@ -453,9 +498,8 @@
     });
   }
 
-  /** Carga hilos client:* desde DB (no depende solo del aviso en Equipo). */
+  /** Carga hilos client:* (admin u miembro invitado). */
   async function syncClientThreadsFromDb() {
-    if (!isAdmin()) return;
     var client = getClient();
     if (!client) return;
     try {
@@ -464,25 +508,42 @@
       (result.data || []).forEach(function (row) {
         var id = String(row.client_id || '');
         if (!id) return;
-        rememberClientContact(id, row.client_name || 'Cliente', row.last_at || new Date().toISOString());
+        var prev = state.clientContacts[id] || {};
+        state.clientContacts[id] = {
+          id: id,
+          name: row.client_name || prev.name || 'Cliente',
+          lastAt: row.last_at || prev.lastAt || new Date().toISOString(),
+          lastBody: row.last_body || prev.lastBody || ''
+        };
       });
+      saveClientContacts();
+      syncClientsTabVisibility();
     } catch (err) {
       console.warn('[TeamChat] client threads', err);
     }
   }
 
+  function openClientsInbox() {
+    state.activeView = 'clients';
+    state.clientId = null;
+    state.clientName = '';
+    hideInvitePanel();
+    var panel = $('chatRecipientPanel');
+    if (panel) panel.classList.add('portal-hidden');
+    render();
+    openChatPopup();
+    syncClientThreadsFromDb().then(function () { render(); });
+  }
+
   async function openClientChat(clientId, clientName) {
-    if (!isAdmin() || !clientId) return;
+    if (!clientId) return;
     state.activeView = 'client';
     state.clientId = clientId;
     state.clientName = clientName || 'Cliente';
     rememberClientContact(clientId, state.clientName, new Date().toISOString());
+    hideInvitePanel();
     var panel = $('chatRecipientPanel');
     if (panel) panel.classList.add('portal-hidden');
-    var teamTab = $('chatTeamTab');
-    var directTab = $('chatDirectTab');
-    if (teamTab) teamTab.classList.remove('active');
-    if (directTab) directTab.classList.remove('active');
     try {
       state.clientMessages = await fetchClientMessages(clientId);
     } catch (e) {
@@ -490,11 +551,70 @@
       console.warn('[TeamChat] client thread', e);
     }
     render();
-    injectClientContactsInMemberList();
     openChatPopup();
     setTimeout(function () {
       try { $('teamChatInput') && $('teamChatInput').focus(); } catch (err) {}
     }, 40);
+  }
+
+  function hideInvitePanel() {
+    var panel = $('chatInvitePanel');
+    if (panel) panel.classList.add('portal-hidden');
+  }
+
+  function ensureClientToolbar() {
+    /* botones se recrean en render(); listeners vía delegation en bindUi */
+  }
+
+  async function openInvitePanel() {
+    if (!isAdmin() || !state.clientId) return;
+    var panel = $('chatInvitePanel');
+    var list = $('chatInviteList');
+    if (!panel || !list) return;
+    list.innerHTML = '<p class="desc">Cargando equipo…</p>';
+    panel.classList.remove('portal-hidden');
+    var client = getClient();
+    if (!client) return;
+    try {
+      var dir = await client.rpc('panel_client_chat_team_directory');
+      if (dir.error) throw dir.error;
+      var members = await client.rpc('panel_client_chat_members_list', { p_client_id: state.clientId });
+      var memberIds = {};
+      (members.data || []).forEach(function (m) {
+        memberIds[String(m.user_id)] = true;
+      });
+      var rows = dir.data || [];
+      if (!rows.length) {
+        list.innerHTML = '<p class="desc">No hay otros miembros del equipo para invitar.</p>';
+        return;
+      }
+      list.innerHTML = rows.map(function (r) {
+        var id = String(r.user_id || '');
+        var already = !!memberIds[id];
+        return (
+          '<button type="button" class="chat-member-option" data-invite-user="' + escapeHtml(id) + '"' +
+            (already ? ' disabled' : '') + '>' +
+            escapeHtml(r.nombre || 'Equipo') +
+            ' · ' + escapeHtml(r.rol || '') +
+            (already ? ' · ya está' : '') +
+          '</button>'
+        );
+      }).join('');
+    } catch (err) {
+      list.innerHTML = '<p class="desc">' + escapeHtml(err.message || 'No se pudo cargar') + '</p>';
+    }
+  }
+
+  async function inviteUser(userId) {
+    if (!isAdmin() || !state.clientId || !userId) return;
+    var client = getClient();
+    if (!client) return;
+    var result = await client.rpc('panel_client_chat_invite', {
+      p_client_id: state.clientId,
+      p_user_id: userId
+    });
+    if (result.error) throw new Error(result.error.message || 'No se pudo invitar');
+    await openInvitePanel();
   }
 
   function ensureRequestButton() {
@@ -508,8 +628,6 @@
       btn.className = 'btn chat-request-pay-btn';
       form.appendChild(btn);
       btn.addEventListener('click', function () {
-        // Solo abre el hilo. La solicitud se crea desde Verificar acceso
-        // (o con "Solicitar" dentro de Clave dinámica), nunca en cada clic.
         openChatPopup();
         openClaveView();
       });
@@ -517,7 +635,8 @@
     btn.textContent = 'Clave dinámica';
     btn.disabled = false;
     btn.title = 'Abrir el chat de Clave dinámica';
-    btn.style.display = state.activeView === 'client' ? 'none' : '';
+    var hide = state.activeView === 'client' || state.activeView === 'clients' || state.activeView === 'clave';
+    btn.style.display = hide ? 'none' : '';
   }
 
   function syncAppThread(thread) {
@@ -536,13 +655,11 @@
   function openClaveView() {
     state.activeView = 'clave';
     state.clientId = null;
+    state.clientName = '';
+    hideInvitePanel();
     syncAppThread('clave');
     var panel = $('chatRecipientPanel');
     if (panel) panel.classList.add('portal-hidden');
-    var teamTab = $('chatTeamTab');
-    var directTab = $('chatDirectTab');
-    if (teamTab) teamTab.classList.remove('active');
-    if (directTab) directTab.classList.remove('active');
     render();
     markRead('clave');
   }
@@ -550,76 +667,17 @@
   function openTeamView() {
     state.activeView = 'team';
     state.clientId = null;
+    state.clientName = '';
+    hideInvitePanel();
     syncAppThread('team');
     var panel = $('chatRecipientPanel');
     if (panel) panel.classList.add('portal-hidden');
-    var teamTab = $('chatTeamTab');
-    var directTab = $('chatDirectTab');
-    if (teamTab) teamTab.classList.add('active');
-    if (directTab) directTab.classList.remove('active');
     render();
     markRead('team');
   }
 
   function injectClaveInMemberList() {
-    var list = $('chatMemberList');
-    if (!list) return;
-    if (!list.querySelector('[data-chat-clave]')) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'chat-member-option';
-      btn.setAttribute('data-chat-clave', '1');
-      btn.textContent = 'Clave dinámica';
-      list.insertBefore(btn, list.firstChild);
-      btn.addEventListener('click', function () {
-        var panel = $('chatRecipientPanel');
-        if (panel) panel.classList.add('portal-hidden');
-        openClaveView();
-      });
-    }
-    injectClientContactsInMemberList();
-  }
-
-  function injectClientContactsInMemberList() {
-    if (!isAdmin()) return;
-    var list = $('chatMemberList');
-    if (!list) return;
-
-    list.querySelectorAll('[data-chat-client], .chat-clients-label, .chat-clients-empty').forEach(function (n) {
-      n.remove();
-    });
-
-    var contacts = collectClientContacts();
-    var label = document.createElement('div');
-    label.className = 'chat-clients-label';
-    label.textContent = contacts.length ? 'Clientes' : 'Clientes (sin chats aún)';
-    list.appendChild(label);
-
-    if (!contacts.length) {
-      var empty = document.createElement('p');
-      empty.className = 'desc chat-clients-empty';
-      empty.textContent = 'Cuando un cliente escriba desde Mi perfil, aparecerá aquí.';
-      list.appendChild(empty);
-      return;
-    }
-
-    contacts.forEach(function (c) {
-      var opt = document.createElement('button');
-      opt.type = 'button';
-      opt.className = 'chat-member-option';
-      opt.setAttribute('data-chat-client', c.id);
-      opt.setAttribute('data-client-name', c.name || 'Cliente');
-      if (state.activeView === 'client' && state.clientId === c.id) {
-        opt.classList.add('active');
-      }
-      opt.textContent = c.name || 'Cliente';
-      opt.addEventListener('click', function () {
-        var panel = $('chatRecipientPanel');
-        if (panel) panel.classList.add('portal-hidden');
-        openClientChat(c.id, c.name || 'Cliente');
-      });
-      list.appendChild(opt);
-    });
+    /* compat: Clave ya es pestaña; no inyectar en Seleccionar */
   }
 
   async function reload() {
@@ -937,11 +995,60 @@
       }, true);
     }
 
-    var directTab = $('chatDirectTab');
-    if (directTab && !directTab.dataset.liveBound) {
-      directTab.dataset.liveBound = '1';
-      directTab.addEventListener('click', function () {
-        setTimeout(injectClaveInMemberList, 30);
+    var clientsTab = $('chatClientsTab');
+    if (clientsTab && !clientsTab.dataset.liveBound) {
+      clientsTab.dataset.liveBound = '1';
+      clientsTab.addEventListener('click', function () {
+        openClientsInbox();
+      }, true);
+    }
+
+    var claveTab = $('chatClaveTab');
+    if (claveTab && !claveTab.dataset.liveBound) {
+      claveTab.dataset.liveBound = '1';
+      claveTab.addEventListener('click', function () {
+        openClaveView();
+      }, true);
+    }
+
+    var inviteClose = $('chatInviteClose');
+    if (inviteClose && !inviteClose.dataset.liveBound) {
+      inviteClose.dataset.liveBound = '1';
+      inviteClose.addEventListener('click', hideInvitePanel);
+    }
+
+    /* Delegación: volver / invitar / filas inbox */
+    var messagesBox = $('teamChatMessages');
+    if (messagesBox && !messagesBox.dataset.clientsBound) {
+      messagesBox.dataset.clientsBound = '1';
+      messagesBox.addEventListener('click', async function (e) {
+        var back = e.target.closest('#chatClientsBack');
+        if (back) {
+          e.preventDefault();
+          openClientsInbox();
+          return;
+        }
+        var inviteBtn = e.target.closest('#chatInviteOpen');
+        if (inviteBtn) {
+          e.preventDefault();
+          try { await openInvitePanel(); } catch (err) { alert(err.message || 'No se pudo abrir invitar'); }
+          return;
+        }
+      });
+    }
+
+    var inviteList = $('chatInviteList');
+    if (inviteList && !inviteList.dataset.liveBound) {
+      inviteList.dataset.liveBound = '1';
+      inviteList.addEventListener('click', async function (e) {
+        var btn = e.target.closest('[data-invite-user]');
+        if (!btn || btn.disabled) return;
+        e.preventDefault();
+        try {
+          await inviteUser(btn.getAttribute('data-invite-user'));
+        } catch (err) {
+          alert(err.message || 'No se pudo invitar');
+        }
       });
     }
 
@@ -965,7 +1072,11 @@
     try {
       var params = new URLSearchParams(location.search || '');
       var id = params.get('openClientChat');
-      if (!id || !isAdmin()) return;
+      if (!id) return;
+      if (!isAdmin() && !state.clientContacts[id]) {
+        /* miembros invitados tras sync; admin siempre */
+        if (!canSeeClients()) return;
+      }
       var name = params.get('clientName') || 'Cliente';
       rememberClientContact(id, name, new Date().toISOString());
       openClientChat(id, name);
@@ -983,6 +1094,7 @@
     loadClientContacts();
     var ok = await refreshIdentity();
     if (!ok) return;
+    syncClientsTabVisibility();
     await reload();
     subscribe();
     consumeOpenClientChatQuery();
@@ -994,6 +1106,7 @@
     requestPaymentsKey: requestPaymentsKey,
     openClaveView: openClaveView,
     openTeamView: openTeamView,
+    openClientsInbox: openClientsInbox,
     openDmMode: openDmMode,
     openClientChat: openClientChat,
     refreshMemberList: injectClaveInMemberList,

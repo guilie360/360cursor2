@@ -19,15 +19,23 @@
   <link rel="stylesheet" href="/shared/css/site-chrome.css?v=9">
   <link rel="stylesheet" href="/shared/css/global-nav.css?v=14">
   <link rel="stylesheet" href="css/base.css?v=panel75">
-  <link rel="stylesheet" href="css/patches.css?v=panel78">
+  <link rel="stylesheet" href="css/patches.css?v=panel79">
 </head>
 <body class="portal-mode">
 <div id="teamChatPopup" class="portal-hidden" role="dialog" aria-modal="false" aria-label="Chat del equipo">
  <div class="chat-popup-head"><h3 id="chatPopupTitle">Equipo</h3><div class="chat-popup-actions"><button type="button" class="chat-popup-clear" id="teamChatClearBtn" title="Borrar este chat">Borrar</button><button class="chat-popup-close" id="teamChatPopupClose" type="button" aria-label="Cerrar chat">×</button></div></div>
  <div id="teamChatMessages" class="team-chat-messages" aria-live="polite"></div>
  <form id="teamChatForm" class="team-chat-form"><textarea id="teamChatInput" rows="2" placeholder="Escribe un mensaje…" required></textarea><button class="btn primary" type="submit">Enviar</button></form>
- <div class="chat-bottom-tabs"><button type="button" class="chat-bottom-tab active" id="chatTeamTab">Equipo <span id="teamChatUnread" class="chat-section-count">0</span></button><button type="button" class="chat-bottom-tab" id="chatDirectTab">Seleccionar</button></div>
+ <div class="chat-bottom-tabs">
+  <button type="button" class="chat-bottom-tab active" id="chatTeamTab">Equipo <span id="teamChatUnread" class="chat-section-count">0</span></button>
+  <button type="button" class="chat-bottom-tab portal-hidden" id="chatClientsTab">Clientes <span id="clientsChatUnread" class="chat-section-count">0</span></button>
+  <button type="button" class="chat-bottom-tab" id="chatClaveTab">Clave <span id="claveChatUnread" class="chat-section-count">0</span></button>
+ </div>
  <div id="chatRecipientPanel" class="chat-recipient-panel portal-hidden"><div id="chatMemberList" class="chat-member-list" aria-label="Miembros del equipo"></div></div>
+ <div id="chatInvitePanel" class="chat-invite-panel portal-hidden" aria-label="Invitar al chat">
+  <div class="chat-invite-head"><span>Invitar al equipo</span><button type="button" class="chat-popup-close" id="chatInviteClose" aria-label="Cerrar">×</button></div>
+  <div id="chatInviteList" class="chat-member-list"></div>
+ </div>
 </div>
 <button class="global-fullscreen-btn mag" id="globalFullscreenBtn" type="button" aria-label="Activar pantalla completa" title="Pantalla completa" data-cursor="PANTALLA">
  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg>
@@ -672,10 +680,10 @@
 <script src="js/payments-paddle.js?v=29"></script>
 <script src="js/panel-database.js?v=5"></script>
 <script src="js/paddle-countries.js?v=2"></script>
-<script src="js/app.js?v=fs41"></script>
+<script src="js/app.js?v=fs42"></script>
 <script src="/shared/js/password-toggle.js?v=1"></script>
 <script src="js/panel-auth.js?v=10"></script>
-<script src="js/team-chat.js?v=13"></script>
+<script src="js/team-chat.js?v=14"></script>
 <script src="js/admin-push.js?v=1"></script>
 <script src="js/payments-stripe.js?v=1"></script>
 <script src="/shared/js/cursor-layer.js?v=2"></script>
