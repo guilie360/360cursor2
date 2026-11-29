@@ -17,8 +17,8 @@
     }
   </style>
   <script>window.__SHOWROOM_HOST_SHELL__ = true;</script>
-  <script src="/js/shared/config.js?v=ws8000"></script>
-  <script src="/js/supabase-client.js?v=ws8000"></script>
+  <script src="/js/shared/config.js?v=ws8001"></script>
+  <script src="/js/supabase-client.js?v=ws8001"></script>
 </head>
 <body>
 <script>
@@ -30,19 +30,6 @@
         .toLowerCase();
     } catch (e) {
       return '';
-    }
-  }
-
-  function readCache(slug) {
-    try {
-      var raw = sessionStorage.getItem('boxiesHostedShowroom');
-      if (!raw) return null;
-      var row = JSON.parse(raw);
-      if (!row || !row.slug) return null;
-      if (slug && String(row.slug).toLowerCase() !== slug) return null;
-      return row;
-    } catch (e) {
-      return null;
     }
   }
 
@@ -58,21 +45,14 @@
   }
 
   var slug = slugFromQuery();
-  var cached = readCache(slug);
-  if (cached) {
-    clearCache();
-    prettyUrl(cached.slug || slug);
-    if (typeof handoffHostedShowroomGate === 'function') {
-      handoffHostedShowroomGate(cached);
-    }
-    return;
-  }
+  clearCache();
 
   if (!slug || typeof fetchHostedShowroomBySlug !== 'function') {
     location.replace('/');
     return;
   }
 
+  /* Always fetch live row so panel URL / published updates show EXPLORAR immediately. */
   fetchHostedShowroomBySlug(slug).then(function (row) {
     if (!row) {
       location.replace('/');

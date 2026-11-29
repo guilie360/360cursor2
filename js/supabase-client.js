@@ -316,8 +316,9 @@ function handoffHostedShowroomGate(row) {
   var embedUrl = String((row && row.embed_url) || '').trim();
   var kind = String((row && row.kind) || 'showroom').toLowerCase();
   var isDemo = kind === 'demo';
-  var published = row && row.published !== false && row.published !== 'false';
-  var tourReady = !!(published && hostedEmbedReady(embedUrl));
+  var published = row && row.published !== false && row.published !== 'false' && row.published !== 0;
+  /* Demos: con URL real ya se puede entrar (aunque el checkbox fallara). Showrooms: requieren publicado. */
+  var tourReady = !!hostedEmbedReady(embedUrl) && (isDemo || !!published);
   var moChrome = null;
   try {
     window.__boxiesHostedShowroomGate = true;

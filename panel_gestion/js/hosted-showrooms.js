@@ -128,9 +128,17 @@
     if (formTitle) formTitle.textContent = item ? 'Editar showroom' : 'Nuevo showroom';
     if (title) title.value = item ? (item.title || '') : '';
     if (slug) slug.value = item ? (item.slug || '') : '';
-    if (url) url.value = item ? (item.embed_url || '') : '';
+    if (url) {
+      var eu = item ? String(item.embed_url || '') : '';
+      if (/pending\.invalid|example\.invalid/i.test(eu)) eu = '';
+      url.value = eu;
+    }
     if (kind) kind.value = item ? (item.kind || 'showroom') : 'showroom';
-    if (published) published.checked = !!(item && item.published);
+    if (published) {
+      var readyEmbed = !!(item && item.embed_url && /^https?:\/\//i.test(item.embed_url) &&
+        !/pending\.invalid|example\.invalid/i.test(item.embed_url));
+      published.checked = !!(item && (item.published || (item.kind === 'demo' && readyEmbed)));
+    }
     if (clientSel) {
       clientSel.innerHTML = clientOptionsHtml(item && item.client_id ? item.client_id : '');
       clientSel.value = item && item.client_id ? String(item.client_id) : '';
@@ -167,6 +175,9 @@
             '<small>' +
               escapeHtml(it.kind || 'showroom') +
               (it.published ? ' · publicado' : ' · borrador') +
+              (/pending\.invalid|example\.invalid/i.test(String(it.embed_url || ''))
+                ? ' · falta URL ViewRoom'
+                : ' · URL ok') +
               (it.client_id
                 ? (' · cliente: ' + escapeHtml(clientLabel(it.client_id)))
                 : ' · sin cliente') +
@@ -213,9 +224,15 @@
       setStatus('Pon un slug válido', true);
       return;
     }
-    if (!/^https?:\/\//i.test(embedUrl)) {
-      setStatus('La URL de ViewRoom debe empezar por https://', true);
+    if (!/^https?:\/\//i.test(embedUrl) || /pending\.invalid|example\.invalid/i.test(embedUrl)) {
+      setStatus('Pon la URL real de ViewRoom (https://….viewroom3d.com/…)', true);
       return;
+    }
+
+    /* Demos de landing: al guardar un link real se publican solos (si no, la web dice Próximamente). */
+    if (kind === 'demo') {
+      published = true;
+      if ($('hostedShowroomPublished')) $('hostedShowroomPublished').checked = true;
     }
 
     try {
@@ -358,7 +375,7 @@
     }
     root.innerHTML =
       '<div class="hosted-showrooms">' +
-        '<p class="desc">Publica un slug en 360preventa.com/{slug}. Los demos de la landing son <b>apartamento</b>, <b>estudio</b> y <b>coliving</b>: edita su URL ViewRoom, marca Publicado y usarán el mismo gate con loader. Asigna un cliente (opcional) para Mi perfil → Mis showrooms.</p>' +
+        '<p class="desc">Demos landing: edita <b>apartamento</b>, <b>estudio</b> o <b>coliving</b>, pega la URL ViewRoom y Guarda — se publican solos y aparece EXPLORAR. Showrooms de cliente: mismo formulario; puedes asignar cliente para Mi perfil.</p>' +
         '<form id="hostedShowroomForm" class="hosted-showroom-form" autocomplete="off">' +
           '<h3 id="hostedShowroomFormTitle">Nuevo showroom</h3>' +
           '<div class="field"><label for="hostedShowroomTitle">Nombre del proyecto</label>' +
@@ -367,7 +384,7 @@
             '<input id="hostedShowroomSlug" required maxlength="64" placeholder="proyecto1" pattern="[a-z0-9]+(?:-[a-z0-9]+)*">' +
             '<small id="hostedShowroomPreview" class="muted">https://360preventa.com/…</small></div>' +
           '<div class="field"><label for="hostedShowroomUrl">URL ViewRoom</label>' +
-            '<input id="hostedShowroomUrl" type="url" required maxlength="2000" placeholder="https://….viewroom3d.com/…"></div>' +
+            '<input id="hostedShowroomUrl" type="text" inputmode="url" required maxlength="2000" placeholder="https://….viewroom3d.com/…"></div>' +
           '<div class="field"><label for="hostedShowroomClient">Cliente (Mi perfil)</label>' +
             '<select id="hostedShowroomClient">' +
               '<option value="">Sin cliente</option>' +
@@ -379,6 +396,7 @@
               '<option value="demo">Demo</option>' +
             '</select></div>' +
           '<label class="choice"><input type="checkbox" id="hostedShowroomPublished"><span>Publicado</span></label>' +
+          '<small class="muted">En demos, al guardar un link real se marca solo.</small>' +
           '<div class="actions summary-actions">' +
             '<button class="btn primary" type="submit">Guardar</button>' +
             '<button class="btn" type="button" id="hostedShowroomReset">Nuevo</button>' +
