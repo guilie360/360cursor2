@@ -574,11 +574,9 @@
         var unread = isClientUnread(c);
         var active = state.activeView === 'client' && state.clientId === c.id ? ' active' : '';
         var unreadCls = unread ? ' is-unread' : '';
-        var dot = unread ? '<span class="chat-unread-dot" aria-label="Sin leer">1</span>' : '';
         return (
           '<button type="button" class="chat-client-row' + active + unreadCls + '" data-open-client-chat="' +
             escapeHtml(c.id) + '" data-client-name="' + escapeHtml(c.name || 'Cliente') + '">' +
-            dot +
             '<b>' + escapeHtml(c.name || 'Cliente') + '</b>' +
             '<small>' + escapeHtml(c.lastBody || 'Abrir conversación') + '</small>' +
           '</button>'
@@ -612,11 +610,9 @@
         var preview = meta.lastBody
           ? meta.lastBody
           : ((p.rol || '') + (p.email ? ' · ' + p.email : '') || 'Abrir conversación');
-        var dot = unread ? '<span class="chat-unread-dot" aria-label="Sin leer">1</span>' : '';
         return (
           '<button type="button" class="chat-client-row' + active + unreadCls + '" data-open-dm="' +
             escapeHtml(p.id) + '" data-peer-name="' + escapeHtml(p.name || 'Equipo') + '">' +
-            dot +
             '<b>' + escapeHtml(p.name || 'Equipo') + '</b>' +
             '<small>' + escapeHtml(preview) + '</small>' +
           '</button>'
