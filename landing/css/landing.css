@@ -375,9 +375,11 @@ html.page-transit-on .final-quote-cta{
 @media(max-width:900px){
   .final{
     min-height:100svh;
-    padding:clamp(72px,10vh,110px) max(20px,env(safe-area-inset-right,0px)) calc(var(--float-safe) + 18px) max(20px,env(safe-area-inset-left,0px));
+    /* Reserva CTA (~44px) + hueco + © encima de float-safe */
+    padding:clamp(56px,8vh,96px) max(20px,env(safe-area-inset-right,0px)) calc(var(--float-safe) + 100px) max(20px,env(safe-area-inset-left,0px));
     display:grid!important;
     place-items:center;
+    align-content:center;
     text-align:center!important;
   }
   .final-content{
@@ -387,7 +389,7 @@ html.page-transit-on .final-quote-cta{
     display:flex!important;
     flex-direction:column;
     align-items:center;
-    gap:24px;
+    gap:20px;
     padding:0;
     box-sizing:border-box;
     transform:none!important;
@@ -433,17 +435,18 @@ html.page-transit-on .final-quote-cta{
   .final-quote-cta{
     left:50%;
     right:auto;
-    bottom:calc(var(--float-safe) + 34px);
+    bottom:calc(var(--float-safe) + 36px);
     transform:translateX(-50%);
     padding:13px 20px;
     font-size:9px;
     letter-spacing:.12em;
+    z-index:5;
   }
   .final-footer{
     position:absolute!important;
     left:50%!important;
     right:auto!important;
-    bottom:calc(var(--float-safe) + 10px)!important;
+    bottom:calc(var(--float-safe) + 12px)!important;
     width:auto!important;
     max-width:90vw;
     margin:0!important;
@@ -571,8 +574,11 @@ html.landing-ended .final-quote-cta,
   .final.from-story.is-settled{
     display:grid!important;
     place-items:center!important;
-    padding:clamp(64px,9vh,96px) max(20px,env(safe-area-inset-right,0px)) calc(var(--float-safe) + 20px) max(20px,env(safe-area-inset-left,0px))!important;
+    align-content:center!important;
+    /* Mismo hueco inferior: Coliving no queda bajo el CTA */
+    padding:clamp(48px,7vh,88px) max(20px,env(safe-area-inset-right,0px)) calc(var(--float-safe) + 100px) max(20px,env(safe-area-inset-left,0px))!important;
     text-align:center!important;
+    overflow:hidden!important;
   }
   html.landing-ended .final-content,
   .final.from-story.is-settled .final-content{
@@ -583,7 +589,11 @@ html.landing-ended .final-quote-cta,
     display:flex!important;
     flex-direction:column;
     align-items:center;
+    gap:18px!important;
     transform:none!important;
+    max-height:calc(100dvh - var(--float-safe) - 120px);
+    overflow:auto;
+    -webkit-overflow-scrolling:touch;
   }
   html.landing-ended .final-quote-cta,
   body.landing-ended .final-quote-cta,
@@ -591,7 +601,7 @@ html.landing-ended .final-quote-cta,
   .final.is-settled .final-quote-cta{
     left:50%!important;
     right:auto!important;
-    bottom:calc(var(--float-safe) + 34px)!important;
+    bottom:calc(var(--float-safe) + 36px)!important;
     transform:translateX(-50%)!important;
     z-index:5!important;
   }
@@ -601,7 +611,7 @@ html.landing-ended .final-quote-cta,
   .final.is-settled .final-footer{
     position:absolute!important;
     left:50%!important;
-    bottom:calc(var(--float-safe) + 10px)!important;
+    bottom:calc(var(--float-safe) + 12px)!important;
     width:auto!important;
     max-width:90vw;
     margin:0!important;
