@@ -349,7 +349,7 @@
     }
     root.innerHTML =
       '<div class="hosted-showrooms">' +
-        '<p class="desc">Publica un slug limpio en 360preventa.com/{slug}. Asigna un cliente para que aparezca en Mi perfil → Mis showrooms.</p>' +
+        '<p class="desc">Publica un slug en 360preventa.com/{slug}. Los demos de la landing son <b>apartamento</b>, <b>estudio</b> y <b>coliving</b>: edita su URL ViewRoom, marca Publicado y usarán el mismo gate con loader. Asigna un cliente (opcional) para Mi perfil → Mis showrooms.</p>' +
         '<form id="hostedShowroomForm" class="hosted-showroom-form" autocomplete="off">' +
           '<h3 id="hostedShowroomFormTitle">Nuevo showroom</h3>' +
           '<div class="field"><label for="hostedShowroomTitle">Nombre del proyecto</label>' +

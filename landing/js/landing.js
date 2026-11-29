@@ -359,16 +359,30 @@ if(finalQuoteCta){
 }
 if(document.readyState==='complete') bootHashJump();
 else addEventListener('load',bootHashJump);
-/* Páginas estáticas de tipologías: apartamento, estudio y coliving */
+/* Demos landing → showrooms hospedados (/apartamento|/estudio|/coliving) */
 const demoPage=$('#demoPage'),demoPageTitle=$('#demoPageTitle'),demoExplore=$('#demoExplore'),demoBack=$('#demoBack');
 let demoReturnY=0;
+function goHostedDemo(slug){
+  const s=String(slug||'').replace(/^\/+|\/+$/g,'').toLowerCase();
+  if(!s) return false;
+  try{
+    if(window.BoxiesPageTransit){
+      window.BoxiesPageTransit.markPending();
+      window.BoxiesPageTransit.show();
+    }else sessionStorage.setItem('boxiesTransitPending','1');
+  }catch(err){}
+  location.href='/'+s;
+  return true;
+}
 $$('.showroom').forEach(card=>{
   card.addEventListener('click',e=>{
     e.preventDefault();
+    if(goHostedDemo(card.dataset.slug)) return;
     const title=card.querySelector('strong')?.textContent.trim()||'SHOWROOM';
     demoReturnY=scrollY;
-    demoPageTitle.textContent=title;
-    demoExplore.dataset.url=card.dataset.url||'#';
+    if(demoPageTitle) demoPageTitle.textContent=title;
+    if(demoExplore) demoExplore.dataset.url=card.dataset.url||'#';
+    if(!demoPage) return;
     demoPage.classList.add('active');
     demoPage.setAttribute('aria-hidden','false');
     document.body.classList.add('demo-open');
@@ -376,20 +390,22 @@ $$('.showroom').forEach(card=>{
   });
 });
 function closeDemoPage(){
-  if(!demoPage.classList.contains('active'))return;
+  if(!demoPage||!demoPage.classList.contains('active'))return;
   demoPage.classList.remove('active');
   demoPage.setAttribute('aria-hidden','true');
   document.body.classList.remove('demo-open');
   if(location.hash.startsWith('#demo-'))history.replaceState(null,'',location.pathname+location.search+'#demo');
   requestAnimationFrame(()=>scrollTo({top:demoReturnY,behavior:'instant'}));
 }
-demoExplore.addEventListener('click',()=>{
-  const url=(demoExplore.dataset.url||'').trim();
-  if(!url||url==='#')return;
-  window.open(url,'_blank','noopener');
-});
-demoBack.addEventListener('click',closeDemoPage);
-addEventListener('popstate',()=>{if(demoPage.classList.contains('active'))closeDemoPage()});
+if(demoExplore){
+  demoExplore.addEventListener('click',()=>{
+    const url=(demoExplore.dataset.url||'').trim();
+    if(!url||url==='#')return;
+    window.open(url,'_blank','noopener');
+  });
+}
+if(demoBack) demoBack.addEventListener('click',closeDemoPage);
+addEventListener('popstate',()=>{if(demoPage&&demoPage.classList.contains('active'))closeDemoPage()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDemoPage()});
 
 (function mountDemoBackToPerfil(){

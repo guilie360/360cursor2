@@ -280,9 +280,20 @@ function handoffQuotationPublicExperience(project) {
   return new Promise(function () {});
 }
 
+function hostedEmbedReady(url) {
+  var u = String(url || '').trim();
+  if (!/^https?:\/\//i.test(u)) return false;
+  if (/pending\.invalid|example\.invalid|localhost\/pending/i.test(u)) return false;
+  return true;
+}
+
 function handoffHostedShowroomGate(row) {
   var title = String((row && row.title) || 'Showroom').trim() || 'Showroom';
   var embedUrl = String((row && row.embed_url) || '').trim();
+  var kind = String((row && row.kind) || 'showroom').toLowerCase();
+  var isDemo = kind === 'demo';
+  var published = row && row.published !== false && row.published !== 'false';
+  var tourReady = !!(published && hostedEmbedReady(embedUrl));
   try {
     window.__boxiesHostedShowroomGate = true;
   } catch (_eFlag) {}
@@ -317,7 +328,6 @@ function handoffHostedShowroomGate(row) {
       'html.hosted-showroom-gate #globalFullscreenBtn,' +
       'html.hosted-showroom-gate [data-nav-fullscreen]{' +
       'display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important}' +
-      /* Mirror landing demo-page composition */
       '.hsg-root{position:fixed;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;' +
       'overflow:hidden;background:radial-gradient(ellipse at 50% 42%,rgba(255,255,255,.055),transparent 48%),#0b0b0b}' +
       '.hsg-root::before{content:"";position:absolute;inset:0;' +
@@ -328,16 +338,25 @@ function handoffHostedShowroomGate(row) {
       'letter-spacing:4px;text-transform:uppercase}' +
       '.hsg-title{margin:0;font:400 clamp(52px,9vw,112px)/1.02 Italiana,Georgia,serif;color:#f5f2ec;' +
       'letter-spacing:.01em}' +
+      '.hsg-soon{margin:clamp(28px,5vw,44px) 0 0;color:rgba(245,242,236,.55);font:500 13px/1.45 Manrope,Arial,sans-serif}' +
       '.hsg-explore{appearance:none;-webkit-appearance:none;margin-top:clamp(36px,6vw,56px);' +
       'min-width:150px;display:inline-flex;align-items:center;justify-content:center;' +
       'padding:16px 21px;border:1px solid rgba(190,174,151,.55);background:rgba(10,10,10,.45);' +
       'color:#f5f2ec;border-radius:13px;font:500 10px/1 Manrope,Arial,sans-serif;' +
       'letter-spacing:2.5px;text-transform:uppercase;cursor:pointer;' +
       'transition:background .25s,border-color .25s,color .25s}' +
-      '@media(hover:hover){.hsg-explore:hover{background:#fff;color:#111;border-color:#fff}}' +
+      '.hsg-back{position:absolute;z-index:2;left:clamp(22px,4vw,48px);bottom:clamp(22px,4vw,48px);' +
+      'width:52px;height:52px;display:grid;place-items:center;border:1px solid rgba(190,174,151,.35);' +
+      'background:rgba(10,10,10,.35);color:#f5f2ec;border-radius:13px;cursor:pointer;' +
+      'transition:background .25s,border-color .25s,transform .25s}' +
+      '.hsg-back svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.4;' +
+      'stroke-linecap:round;stroke-linejoin:round}' +
+      '@media(hover:hover){.hsg-explore:hover{background:#fff;color:#111;border-color:#fff}' +
+      '.hsg-back:hover{background:rgba(255,255,255,.08);border-color:#fff;transform:translateX(-3px)}}' +
       '@media(max-width:600px){.hsg-inner{width:92vw;padding:20px}' +
       '.hsg-title{font-size:clamp(44px,12vw,72px)}.hsg-eyebrow{font-size:9px;letter-spacing:3px}' +
-      '.hsg-explore{min-width:132px;padding:15px 17px;margin-top:32px}}' +
+      '.hsg-explore{min-width:132px;padding:15px 17px;margin-top:32px}' +
+      '.hsg-back{width:48px;height:48px;left:20px;bottom:20px}}' +
       '.hsg-loader{position:fixed;inset:0;display:none;align-items:center;justify-content:center;' +
       'flex-direction:column;gap:18px;background:#050505;z-index:6}' +
       '.hsg-loader.is-on{display:flex}' +
@@ -360,10 +379,17 @@ function handoffHostedShowroomGate(row) {
     root.className = 'hsg-root';
     root.innerHTML =
       '<div class="hsg-inner">' +
-        '<p class="hsg-eyebrow">SHOWROOM VIRTUAL</p>' +
+        '<p class="hsg-eyebrow">' + (isDemo ? '360PREVENTA · SHOWROOM VIRTUAL' : 'SHOWROOM VIRTUAL') + '</p>' +
         '<h1 class="hsg-title"></h1>' +
-        '<button type="button" class="hsg-explore" id="hsgStart">EXPLORAR</button>' +
+        (tourReady
+          ? '<button type="button" class="hsg-explore" id="hsgStart">EXPLORAR</button>'
+          : '<p class="hsg-soon" id="hsgSoon">Próximamente</p>') +
       '</div>' +
+      (isDemo
+        ? ('<button type="button" class="hsg-back" id="hsgBack" aria-label="Volver a demos" title="Volver">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>' +
+          '</button>')
+        : '') +
       '<div class="hsg-fallback" id="hsgFallback">' +
         '<a id="hsgOpenLink" href="#" target="_blank" rel="noopener">Abrir showroom</a>' +
       '</div>';
@@ -392,9 +418,10 @@ function handoffHostedShowroomGate(row) {
     document.body.appendChild(loader);
 
     var startBtn = document.getElementById('hsgStart');
+    var backBtn = document.getElementById('hsgBack');
     var fallback = document.getElementById('hsgFallback');
     var openLink = document.getElementById('hsgOpenLink');
-    if (openLink) openLink.href = embedUrl || '#';
+    if (openLink) openLink.href = tourReady ? (embedUrl || '#') : '/#demo';
 
     /* ViewRoom splash is cross-origin; keep our cover until their portada is likely ready. */
     var VR_WARMUP_MS = 6500;
@@ -423,6 +450,7 @@ function handoffHostedShowroomGate(row) {
     }
 
     function startTour() {
+      if (!tourReady) return;
       if (!embedUrl) {
         showFallback('Falta la URL del showroom');
         return;
@@ -462,6 +490,11 @@ function handoffHostedShowroomGate(row) {
     }
 
     if (startBtn) startBtn.addEventListener('click', startTour);
+    if (backBtn) {
+      backBtn.addEventListener('click', function () {
+        try { window.location.href = '/#demo'; } catch (_eBack) { window.location.assign('/#demo'); }
+      });
+    }
 
     function stripChrome() {
       var kill = document.querySelectorAll(
@@ -538,9 +571,14 @@ function fetchPublishedProject() {
     return Promise.reject(new Error('Sin proyecto en la URL'));
   }
   __publishedProjectPromise = fetchHostedShowroomBySlug(slug).then(function (hosted) {
-    if (hosted && hosted.embed_url) {
+    if (hosted && (hosted.embed_url || String(hosted.kind || '').toLowerCase() === 'demo')) {
       if (typeof BootDebug !== 'undefined') {
-        BootDebug.log('hosted showroom gate', { slug: hosted.slug, title: hosted.title });
+        BootDebug.log('hosted showroom gate', {
+          slug: hosted.slug,
+          title: hosted.title,
+          kind: hosted.kind,
+          published: hosted.published
+        });
       }
       return handoffHostedShowroomGate(hosted);
     }
