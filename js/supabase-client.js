@@ -288,12 +288,37 @@ function hostedEmbedReady(url) {
 }
 
 function handoffHostedShowroomGate(row) {
+  /* Heavy BOXIES index steals CPU from ViewRoom — jump to a thin host shell. */
+  if (!window.__SHOWROOM_HOST_SHELL__) {
+    try {
+      sessionStorage.setItem(
+        'boxiesHostedShowroom',
+        JSON.stringify({
+          id: row && row.id,
+          title: row && row.title,
+          slug: row && row.slug,
+          embed_url: row && row.embed_url,
+          kind: row && row.kind,
+          published: row && row.published
+        })
+      );
+    } catch (_eCache) {}
+    var jumpSlug = encodeURIComponent(String((row && row.slug) || '').trim());
+    try {
+      window.location.replace('/showroom-host.html?slug=' + jumpSlug);
+    } catch (_eJump) {
+      window.location.href = '/showroom-host.html?slug=' + jumpSlug;
+    }
+    return new Promise(function () {});
+  }
+
   var title = String((row && row.title) || 'Showroom').trim() || 'Showroom';
   var embedUrl = String((row && row.embed_url) || '').trim();
   var kind = String((row && row.kind) || 'showroom').toLowerCase();
   var isDemo = kind === 'demo';
   var published = row && row.published !== false && row.published !== 'false';
   var tourReady = !!(published && hostedEmbedReady(embedUrl));
+  var moChrome = null;
   try {
     window.__boxiesHostedShowroomGate = true;
   } catch (_eFlag) {}
@@ -364,11 +389,13 @@ function handoffHostedShowroomGate(row) {
       'border-top-color:#fff;animation:hsgspin .8s linear infinite}' +
       '@keyframes hsgspin{to{transform:rotate(360deg)}}' +
       '.hsg-loader p{margin:0;color:rgba(255,255,255,.55);font:500 13px/1.4 Manrope,Arial,sans-serif}' +
-      '.hsg-stage{position:fixed;inset:0;display:none;background:#000;z-index:4}' +
+      /* Keep iframe fully painted under the loader (no opacity:0) so ViewRoom is not throttled. */
+      '.hsg-stage{position:fixed;inset:0;display:none;background:#000;z-index:4;' +
+      'contain:strict;isolation:isolate}' +
       '.hsg-stage.is-on{display:block}' +
-      '.hsg-stage.is-warming iframe{opacity:0;pointer-events:none}' +
+      '.hsg-stage.is-live{z-index:5}' +
       '.hsg-stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;' +
-      'opacity:1;transition:opacity .45s ease}' +
+      'display:block}' +
       '.hsg-fallback{display:none;position:absolute;z-index:3;left:50%;bottom:110px;transform:translateX(-50%);' +
       'text-align:center;width:min(420px,90vw)}' +
       '.hsg-fallback.is-on{display:block}' +
@@ -403,13 +430,13 @@ function handoffHostedShowroomGate(row) {
     stage.className = 'hsg-stage';
     var frame = document.createElement('iframe');
     frame.title = 'Recorrido virtual de ' + title;
-    /* Same pattern ViewRoom documents: src = showroom link + allowfullscreen */
     frame.setAttribute('allowfullscreen', '');
     frame.setAttribute(
       'allow',
       'fullscreen; autoplay; encrypted-media; xr-spatial-tracking; gyroscope; accelerometer'
     );
     frame.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+    frame.setAttribute('loading', 'eager');
     frame.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#000';
     stage.appendChild(frame);
 
@@ -423,14 +450,30 @@ function handoffHostedShowroomGate(row) {
     var openLink = document.getElementById('hsgOpenLink');
     if (openLink) openLink.href = tourReady ? (embedUrl || '#') : '/#demo';
 
-    /* ViewRoom splash is cross-origin; keep our cover until their portada is likely ready. */
-    var VR_WARMUP_MS = 6500;
+    /* Opaque cover only — iframe stays fully active underneath to avoid VR UI stalls. */
+    var VR_WARMUP_MS = 5200;
     var VR_FAILSAFE_MS = 45000;
+
+    function nudgeFrameLayout() {
+      try {
+        window.dispatchEvent(new Event('resize'));
+      } catch (_eResize) {}
+      try {
+        if (frame && typeof frame.focus === 'function') frame.focus();
+      } catch (_eFocus) {}
+    }
+
+    function stopChromeWatch() {
+      try {
+        if (moChrome) moChrome.disconnect();
+      } catch (_eMoStop) {}
+      moChrome = null;
+    }
 
     function showFallback(msg) {
       loader.classList.remove('is-on');
-      stage.classList.remove('is-on', 'is-warming');
-      root.style.display = 'flex';
+      stage.classList.remove('is-on', 'is-live');
+      if (root && root.parentNode) root.style.display = 'flex';
       if (fallback) fallback.classList.add('is-on');
       if (msg && fallback) {
         var note = fallback.querySelector('.hsg-fallback-note');
@@ -445,8 +488,16 @@ function handoffHostedShowroomGate(row) {
     }
 
     function revealTour() {
-      stage.classList.remove('is-warming');
       loader.classList.remove('is-on');
+      stage.classList.add('is-live');
+      if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+      if (root && root.parentNode) root.parentNode.removeChild(root);
+      stopChromeWatch();
+      requestAnimationFrame(function () {
+        nudgeFrameLayout();
+        setTimeout(nudgeFrameLayout, 120);
+        setTimeout(nudgeFrameLayout, 600);
+      });
     }
 
     function startTour() {
@@ -455,10 +506,11 @@ function handoffHostedShowroomGate(row) {
         showFallback('Falta la URL del showroom');
         return;
       }
-      root.style.display = 'none';
+      if (root) root.style.display = 'none';
       if (fallback) fallback.classList.remove('is-on');
       loader.classList.add('is-on');
-      stage.classList.add('is-on', 'is-warming');
+      stage.classList.add('is-on');
+      stopChromeWatch();
 
       var settled = false;
       var warmupTimer = null;
@@ -506,7 +558,7 @@ function handoffHostedShowroomGate(row) {
     }
     stripChrome();
     try {
-      var moChrome = new MutationObserver(stripChrome);
+      moChrome = new MutationObserver(stripChrome);
       moChrome.observe(document.body, { childList: true });
     } catch (_eMo) {}
   } catch (eMount) {
