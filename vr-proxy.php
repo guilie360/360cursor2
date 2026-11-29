@@ -50,7 +50,7 @@ if (!$parts || empty($parts['scheme']) || empty($parts['host']) || strtolower($p
 }
 $originHost = strtolower($parts['host']);
 $originBase = 'https://' . $originHost;
-$prefix = '/' . $slug . '/tour';
+$prefix = '/' . $slug . '/tour/';
 
 $target = $originBase . $path;
 if (!empty($_SERVER['QUERY_STRING'])) {
@@ -73,11 +73,6 @@ $status = isset($resp['status']) ? (int) $resp['status'] : 502;
 $body = isset($resp['body']) ? $resp['body'] : '';
 $contentType = isset($resp['content_type']) ? $resp['content_type'] : 'application/octet-stream';
 
-http_response_code($status > 0 ? $status : 502);
-header('X-Frame-Options: SAMEORIGIN');
-header('Referrer-Policy: no-referrer-when-downgrade');
-header('Cache-Control: public, max-age=120');
-
 $isHtml = stripos($contentType, 'text/html') !== false;
 $isJs = stripos($contentType, 'javascript') !== false || preg_match('/\.js(\?|$)/i', $path);
 $isCss = stripos($contentType, 'text/css') !== false || preg_match('/\.css(\?|$)/i', $path);
@@ -96,6 +91,10 @@ if ($isText) {
   $body = rewriteViewRoomPayload($body, $originBase, $originHost, $prefix, $isHtml ? $title : '');
 }
 
+http_response_code($status > 0 ? $status : 502);
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: no-referrer-when-downgrade');
+header('Cache-Control: ' . ($isHtml ? 'no-store, no-cache, must-revalidate' : 'public, max-age=300'));
 header('Content-Type: ' . ($contentType !== '' ? $contentType : 'application/octet-stream'));
 echo $body;
 exit;
