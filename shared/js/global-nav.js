@@ -3,7 +3,7 @@
  * El contenido cambia según contexto (landing / cotizador / panel).
  * Pantalla completa vive en el menú (sin icono flotante).
  */
-(function () {
+(function () { /* team-my-info-v1 */
   if (window.__boxiesGlobalNav) return;
   window.__boxiesGlobalNav = true;
 
@@ -403,7 +403,7 @@
       try {
         if (typeof window.BoxiesMiPerfilHome === 'function') {
           if (window.BoxiesPageTransit) {
-            window.BoxiesPageTransit.run(function () { window.BoxiesMiPerfilHome(); }, { minMs: 480 });
+            window.BoxiesPageTransit.run(function () { /* team-my-info-v1 */ window.BoxiesMiPerfilHome(); }, { minMs: 480 });
           } else {
             window.BoxiesMiPerfilHome();
           }
@@ -464,7 +464,7 @@
       try {
         if (typeof portalShowHome === 'function' && !isCotizador()) {
           if (window.BoxiesPageTransit) {
-            window.BoxiesPageTransit.run(function () { portalShowHome(); }, { minMs: 480 });
+            window.BoxiesPageTransit.run(function () { /* team-my-info-v1 */ portalShowHome(); }, { minMs: 480 });
           } else {
             portalShowHome();
           }
@@ -507,7 +507,7 @@
       } catch (err) {
         p = Promise.reject(err);
       }
-      Promise.resolve(p).catch(function () {}).then(function () {
+      Promise.resolve(p).catch(function () { /* team-my-info-v1 */}).then(function () { /* team-my-info-v1 */
         var keepOpen = panel.classList.contains('open');
         renderLinks();
         if (keepOpen) setOpen(true);
@@ -596,7 +596,7 @@
         if (target) {
           close();
           if (window.BoxiesPageTransit) {
-            window.BoxiesPageTransit.run(function () {
+            window.BoxiesPageTransit.run(function () { /* team-my-info-v1 */
               target.scrollIntoView({ behavior: 'instant', block: 'start' });
               try { history.replaceState(null, '', '#' + hash); } catch (err0) {}
             }, { minMs: 480 });
@@ -632,7 +632,7 @@
 
     renderLinks();
 
-    var mo = new MutationObserver(function () { renderLinks(); });
+    var mo = new MutationObserver(function () { /* team-my-info-v1 */ renderLinks(); });
     mo.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-client-name', 'data-panel-role'] });
     document.addEventListener('fullscreenchange', renderLinks);
     document.addEventListener('webkitfullscreenchange', renderLinks);
