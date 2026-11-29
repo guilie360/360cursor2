@@ -161,6 +161,9 @@
   navigator.serviceWorker &&
     navigator.serviceWorker.addEventListener('message', function (ev) {
       var data = ev.data || {};
+      if (window.BoxiesTeamChat && typeof window.BoxiesTeamChat.reload === 'function') {
+        try { window.BoxiesTeamChat.reload(); } catch (eReload) {}
+      }
       if (data.type === 'openClientChat' && data.url) {
         try {
           var u = new URL(data.url, location.origin);

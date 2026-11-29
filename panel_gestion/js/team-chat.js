@@ -3,7 +3,7 @@
  */
 (function () {
   var DB_THREAD = 'team';
-  var POLL_MS = 8000;
+  var POLL_MS = 4000;
   var KEY_KINDS = {
     payments_key_request: 1,
     payments_key_info: 1,
@@ -88,6 +88,50 @@
       }, last);
     }
     setDmSeenAt(peerId, last || Date.now());
+    updateBadge();
+  }
+
+  function clientSeenKey(clientId) {
+    return 'boxiesClientChatSeen:' + String(clientId || '');
+  }
+
+  function getClientSeenAt(clientId) {
+    var n = 0;
+    try { n = Number(localStorage.getItem(clientSeenKey(clientId)) || 0); } catch (e) {}
+    return n || 0;
+  }
+
+  function setClientSeenAt(clientId, ts) {
+    try { localStorage.setItem(clientSeenKey(clientId), String(ts || Date.now())); } catch (e) {}
+  }
+
+  function isClientUnread(contact) {
+    if (!contact || !contact.id) return false;
+    var lastAt = new Date(contact.lastAt || 0).getTime() || 0;
+    if (!lastAt) return false;
+    var rol = String(contact.lastSenderRol || '').toLowerCase();
+    var fromClient = contact.fromClient === true || rol === 'cliente' || !!contact.unreadHint;
+    if (!fromClient) return false;
+    return lastAt > getClientSeenAt(contact.id);
+  }
+
+  function countClientUnread() {
+    return Object.keys(state.clientContacts || {}).filter(function (id) {
+      return isClientUnread(state.clientContacts[id]);
+    }).length;
+  }
+
+  function markClientRead(clientId) {
+    if (!clientId) return;
+    var contact = state.clientContacts[clientId] || {};
+    var last = new Date(contact.lastAt || 0).getTime() || 0;
+    if (state.clientMessages && state.clientMessages.length) {
+      last = state.clientMessages.reduce(function (max, m) {
+        var t = new Date(m.created_at).getTime();
+        return t > max ? t : max;
+      }, last);
+    }
+    setClientSeenAt(clientId, last || Date.now());
     updateBadge();
   }
 
@@ -346,7 +390,7 @@
     var teamN = countUnread('team');
     var claveN = countUnread('clave');
     var dmN = countDmUnreadPeers();
-    var clientsN = 0;
+    var clientsN = countClientUnread();
     var total = teamN + claveN + dmN + clientsN;
 
     if (badge) {
@@ -365,7 +409,10 @@
       privados.textContent = String(dmN);
       privados.style.display = dmN ? 'inline-block' : 'none';
     }
-    if (clients) clients.style.display = 'none';
+    if (clients) {
+      clients.textContent = String(clientsN);
+      clients.style.display = clientsN ? 'inline-block' : 'none';
+    }
     updateClaveBadges(claveN);
   }
 
@@ -511,7 +558,12 @@
   function renderClientsInbox() {
     var box = $('teamChatMessages');
     if (!box) return;
-    var contacts = collectClientContacts();
+    var contacts = collectClientContacts().slice().sort(function (a, b) {
+      var ua = isClientUnread(a) ? 1 : 0;
+      var ub = isClientUnread(b) ? 1 : 0;
+      if (ua !== ub) return ub - ua;
+      return String(b.lastAt || '').localeCompare(String(a.lastAt || ''));
+    });
     if (!contacts.length) {
       box.innerHTML = '<p class="desc">Cuando un cliente escriba desde Mi perfil, aparecerá aquí para ti.</p>';
       return;
@@ -519,10 +571,14 @@
     box.innerHTML =
       '<div class="chat-clients-inbox">' +
       contacts.map(function (c) {
+        var unread = isClientUnread(c);
         var active = state.activeView === 'client' && state.clientId === c.id ? ' active' : '';
+        var unreadCls = unread ? ' is-unread' : '';
+        var dot = unread ? '<span class="chat-unread-dot" aria-label="Sin leer">1</span>' : '';
         return (
-          '<button type="button" class="chat-client-row' + active + '" data-open-client-chat="' +
+          '<button type="button" class="chat-client-row' + active + unreadCls + '" data-open-client-chat="' +
             escapeHtml(c.id) + '" data-client-name="' + escapeHtml(c.name || 'Cliente') + '">' +
+            dot +
             '<b>' + escapeHtml(c.name || 'Cliente') + '</b>' +
             '<small>' + escapeHtml(c.lastBody || 'Abrir conversación') + '</small>' +
           '</button>'
@@ -715,14 +771,19 @@
     } catch (e) {}
   }
 
-  function rememberClientContact(clientId, clientName, lastAt, lastBody) {
+  function rememberClientContact(clientId, clientName, lastAt, lastBody, extra) {
     if (!clientId) return;
     var prev = state.clientContacts[clientId] || {};
+    var more = extra || {};
     state.clientContacts[clientId] = {
       id: clientId,
       name: clientName || prev.name || 'Cliente',
       lastAt: lastAt || prev.lastAt || new Date().toISOString(),
-      lastBody: lastBody != null ? lastBody : (prev.lastBody || '')
+      lastBody: lastBody != null ? lastBody : (prev.lastBody || ''),
+      lastSenderId: more.lastSenderId != null ? more.lastSenderId : prev.lastSenderId,
+      lastSenderRol: more.lastSenderRol != null ? more.lastSenderRol : prev.lastSenderRol,
+      fromClient: more.fromClient != null ? more.fromClient : prev.fromClient,
+      unreadHint: more.unreadHint != null ? more.unreadHint : prev.unreadHint
     };
     saveClientContacts();
   }
@@ -749,15 +810,21 @@
         var id = String(row.client_id || '');
         if (!id) return;
         var prev = state.clientContacts[id] || {};
+        var rol = String(row.last_sender_rol || prev.lastSenderRol || '').toLowerCase();
         state.clientContacts[id] = {
           id: id,
           name: row.client_name || prev.name || 'Cliente',
           lastAt: row.last_at || prev.lastAt || new Date().toISOString(),
-          lastBody: row.last_body || prev.lastBody || ''
+          lastBody: row.last_body || prev.lastBody || '',
+          lastSenderId: row.last_sender_id || prev.lastSenderId || null,
+          lastSenderRol: rol,
+          fromClient: rol === 'cliente' || Number(row.unread_hint || 0) > 0,
+          unreadHint: Number(row.unread_hint || 0) > 0
         };
       });
       saveClientContacts();
       syncClientsTabVisibility();
+      updateBadge();
     } catch (err) {
       console.warn('[TeamChat] client threads', err);
     }
@@ -773,7 +840,10 @@
     if (panel) panel.classList.add('portal-hidden');
     render();
     openChatPopup();
-    syncClientThreadsFromDb().then(function () { render(); });
+    syncClientThreadsFromDb().then(function () {
+      render();
+      updateBadge();
+    });
   }
 
   async function loadTeamPeers() {
@@ -967,6 +1037,7 @@
       state.clientMessages = [];
       console.warn('[TeamChat] client thread', e);
     }
+    markClientRead(clientId);
     render();
     openChatPopup();
     setTimeout(function () {
@@ -1088,7 +1159,10 @@
       await syncClientThreadsFromDb();
       await syncDmActivity();
       if (state.activeView === 'client' && state.clientId) {
-        try { state.clientMessages = await fetchClientMessages(state.clientId); } catch (e) {}
+        try {
+          state.clientMessages = await fetchClientMessages(state.clientId);
+          markClientRead(state.clientId);
+        } catch (e) {}
       }
       if (state.activeView === 'dm' && state.dmPeerId) {
         try {
@@ -1113,20 +1187,19 @@
       state.channel = client
         .channel('panel-team-chat')
         .on('postgres_changes', {
-          event: '*',
+          event: 'INSERT',
+          schema: 'public',
+          table: 'panel_team_messages'
+        }, function () {
+          reload();
+        })
+        .on('postgres_changes', {
+          event: 'UPDATE',
           schema: 'public',
           table: 'panel_team_messages',
           filter: 'thread=eq.team'
         }, function () {
           reload();
-        })
-        .on('postgres_changes', {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'panel_team_messages'
-        }, function (payload) {
-          var thread = payload && payload.new && payload.new.thread;
-          if (String(thread || '').indexOf('dm:') === 0) reload();
         })
         .subscribe();
     } catch (e) {
@@ -1134,6 +1207,12 @@
     }
     if (state.pollTimer) clearInterval(state.pollTimer);
     state.pollTimer = setInterval(function () { reload(); }, POLL_MS);
+    if (!window.__boxiesChatVisBound) {
+      window.__boxiesChatVisBound = true;
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') reload();
+      });
+    }
   }
 
   async function sendText(text) {
@@ -1395,8 +1474,19 @@
       floatBtn.dataset.liveBound = '1';
       floatBtn.addEventListener('click', function () {
         setTimeout(function () {
-          // Solo marca leído el hilo visible (Equipo al abrir; Clave si ya estaba ahí)
-          markRead(state.activeView === 'clave' ? 'clave' : 'team');
+          var popup = $('teamChatPopup');
+          if (!popup || popup.classList.contains('portal-hidden')) return;
+          /* No marcar todo leído al abrir: solo refrescar y abrir inbox con unread */
+          if (countClientUnread() > 0 && state.activeView !== 'client') {
+            openClientsInbox();
+            return;
+          }
+          if (countDmUnreadPeers() > 0 && state.activeView !== 'dm') {
+            openPrivadosInbox();
+            return;
+          }
+          if (state.activeView === 'team') markRead('team');
+          else if (state.activeView === 'clave') markRead('clave');
           reload();
         }, 50);
       });
