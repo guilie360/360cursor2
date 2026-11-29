@@ -467,19 +467,57 @@ function enrichQuoteSnapshot(base){
  }catch(e2){}
  return snap;
 }
-async function buildSummaryCanvas(forPdf){
+let lastSavedQuoteId=null;
+async function buildSummaryCanvas(forPdf,extra){
  if(!window.QuotePdf||typeof QuotePdf.buildSummaryCanvas!=='function'){
   throw new Error('QuotePdf no cargado');
  }
  const pdf=captureQuotePdfPayload();
+ const opts=extra&&typeof extra==='object'?extra:{};
  return QuotePdf.buildSummaryCanvas({
   name:pdf.customerName,
   email:pdf.customerEmail,
   totalText:pdf.totalText,
   rows:pdf.rows,
-  date:pdf.createdAt
+  date:pdf.createdAt,
+  quoteId:opts.quoteId||lastSavedQuoteId||null
  });
 }
+function showClientCredModal(welcome){
+ const modal=$('clientCredModal');
+ if(!modal||!welcome)return;
+ const emailEl=$('clientCredEmail');
+ const passEl=$('clientCredPass');
+ if(emailEl)emailEl.textContent=welcome.email||'—';
+ if(passEl){
+  passEl.textContent=welcome.password_masked||
+   (window.ClientAccount&&ClientAccount.maskPassword
+     ?ClientAccount.maskPassword(welcome.password||welcome.phone)
+     :'—');
+ }
+ modal.classList.remove('hidden');
+}
+function hideClientCredModal(){
+ const modal=$('clientCredModal');
+ if(modal)modal.classList.add('hidden');
+}
+(function bindClientCredModal(){
+ const close=()=>hideClientCredModal();
+ $('clientCredClose')?.addEventListener('click',close);
+ $('clientCredContinue')?.addEventListener('click',close);
+ $('clientCredDownload')?.addEventListener('click',()=>{
+  try{
+   if(window.ClientAccount?.downloadCredentialCard){
+    ClientAccount.downloadCredentialCard(ClientAccount.readWelcome());
+   }
+  }catch(err){
+   alert((err&&err.message)||'No se pudo descargar la imagen');
+  }
+ });
+ $('clientCredModal')?.addEventListener('click',e=>{
+  if(e.target&&e.target.id==='clientCredModal')close();
+ });
+})();
 function downloadBlob(blob,filename){
  if(window.QuotePdf&&typeof QuotePdf.downloadBlob==='function'){
   return QuotePdf.downloadBlob(blob,filename);
@@ -566,26 +604,60 @@ async function persistDownloadedQuote(){
 $('downloadPdf').addEventListener('click',async()=>{
  const name=$('customerName').value.trim();
  const email=$('customerEmail').value.trim();
+ const phone=$('customerPhone')?.value.trim()||'';
  if(!name){$('confirmStatus').textContent='Por favor, ingresa tu nombre antes de descargar.';$('customerName').focus();return;}
  if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
   $('confirmStatus').textContent='Ingresa un correo electrónico válido para descargar la cotización.';
   $('customerEmail').focus();return;
  }
+ if(window.ClientAccount){
+  const fieldErr=ClientAccount.validateFields({name,email,phone});
+  if(fieldErr){
+   $('confirmStatus').textContent=fieldErr;
+   $('customerPhone')?.focus();
+   return;
+  }
+ }
  try{
   $('downloadPdf').disabled=true;
+  $('downloadPdf').textContent='Preparando…';
+  $('confirmStatus').textContent='Creando tu acceso a Mi perfil…';
+  let welcome=null;
+  if(window.ClientAccount?.ensureClientAccess){
+   try{
+    const access=await ClientAccount.ensureClientAccess({fields:{name,email,phone}});
+    welcome=access&&access.welcome;
+   }catch(provErr){
+    console.warn('Provision cuenta:',provErr);
+    $('confirmStatus').textContent=(provErr&&provErr.message)||'No se pudo crear el acceso. Revisa el celular.';
+    return;
+   }
+  }
+  $('confirmStatus').textContent='Guardando cotización…';
+  let quoteId=null;
+  try{
+   const saved=await persistDownloadedQuote();
+   quoteId=saved&&saved.id?saved.id:null;
+   lastSavedQuoteId=quoteId;
+   try{window.__boxiesLastQuoteId=quoteId;}catch(e0){}
+  }catch(saveErr){
+   console.warn('No se pudo guardar la cotización:',saveErr);
+  }
   $('downloadPdf').textContent='Generando PDF…';
   $('confirmStatus').textContent='Generando PDF…';
-  const canvas=await buildSummaryCanvas(true);
+  const canvas=await buildSummaryCanvas(true,{quoteId});
   const jpeg=canvas.toDataURL('image/jpeg',0.96);
   const pdf=createSinglePagePdf(jpeg,canvas);
   downloadBlob(pdf,`Showroom_Cotizacion_${safeFileName()}.pdf`);
-  try{
-   await persistDownloadedQuote();
-   $('confirmStatus').textContent='PDF listo. La cotización quedó guardada.';
-  }catch(saveErr){
-   console.warn('No se pudo guardar la cotización:',saveErr);
-   const detail=(saveErr&&(saveErr.message||saveErr.details))||'revisa conexión';
-   $('confirmStatus').textContent='PDF generado. No se pudo guardar: '+detail;
+  if(welcome){
+   showClientCredModal(welcome);
+   $('confirmStatus').textContent=quoteId
+     ?'PDF listo. Cuenta creada y cotización guardada.'
+     :'PDF listo. Cuenta creada (cotización no guardada).';
+  }else{
+   $('confirmStatus').textContent=quoteId
+     ?'PDF listo. La cotización quedó guardada.'
+     :'PDF generado.';
   }
  }catch(error){
   console.error('Error al generar el PDF:',error);

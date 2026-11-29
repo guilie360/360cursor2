@@ -82,7 +82,7 @@
       justify-content: center;
       min-height: 44px;
       padding: 0 18px;
-      border-radius: 999px;
+      border-radius: 13px;
       text-decoration: none;
       font-size: 14px;
       border: 1px solid var(--line);
@@ -109,16 +109,19 @@
       <a class="btn" href="/">Inicio</a>
     </div>
   </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/js/shared/config.js"></script>
-  <script src="/js/shared/client-account.js?v=3"></script>
-  <script src="/panel_gestion/js/payments-paddle.js?v=25"></script>
+  <script src="/js/shared/client-account.js?v=4"></script>
+  <script src="/panel_gestion/js/quotes-store.js?v=6"></script>
+  <script src="/panel_gestion/js/payments-paddle.js?v=28"></script>
   <script>
     (function () {
       var params = new URLSearchParams(location.search);
       var ok = params.get('pago') === 'ok';
       var txn = params.get('txn') || params.get('_ptxn') || '';
+      var quoteId = (params.get('quote') || params.get('cotizacion') || '').trim();
       var email = (params.get('email') || '').trim().toLowerCase();
-      var stage = String(params.get('stage') || '').toLowerCase();
+      var stage = String(params.get('stage') || '').toLowerCase() || 'deposit';
       var title = document.getElementById('title');
       var copy = document.getElementById('copy');
       var actions = document.getElementById('actions');
@@ -153,7 +156,6 @@
       function showWelcome() {
         var w = resolveWelcome();
         var hasAccount = !!(w.email && (w.password_masked || w.password || w.phone));
-        // Sin datos de cuenta: no inventar tarjeta vacía
         if (!hasAccount) {
           showPaidThanks('deposit');
           return;
@@ -181,7 +183,7 @@
 
         var hint = document.createElement('p');
         hint.className = 'hint';
-        hint.textContent = 'La contraseña es tu celular sin +57. Aquí solo se muestran los primeros 3 y los últimos 2 dígitos.';
+        hint.textContent = 'Tu contraseña es tu celular. Aquí solo se muestran dígitos parciales (ej. 322*****84).';
         card.appendChild(hint);
 
         var dl = document.getElementById('dlCred');
@@ -199,7 +201,6 @@
       }
 
       if (ok) {
-        // Credenciales solo en anticipo (creación de cuenta)
         if (stage === 'balance' || stage === 'entrega') {
           showPaidThanks('balance');
         } else {
@@ -208,9 +209,43 @@
         return;
       }
 
+      function waitApi(done) {
+        if (window.PreventaPaddle) return done();
+        var tries = 0;
+        var t = setInterval(function () {
+          tries += 1;
+          if (window.PreventaPaddle || tries > 50) {
+            clearInterval(t);
+            done();
+          }
+        }, 50);
+      }
+
+      /* Deep link desde PDF: misma cotización */
+      if (quoteId && !txn) {
+        title.textContent = 'Preparando tu anticipo…';
+        copy.textContent = 'Cargamos la cotización que descargaste para cobrar el 50% de anticipo.';
+        waitApi(function () {
+          var api = window.PreventaPaddle;
+          if (!api || typeof api.checkoutFromQuoteId !== 'function') {
+            title.textContent = 'No se pudo cargar el cobro';
+            copy.textContent = 'Recarga con Ctrl+F5 o vuelve a abrir el enlace del PDF.';
+            return;
+          }
+          Promise.resolve(api.checkoutFromQuoteId(quoteId, stage || 'deposit')).catch(function (err) {
+            title.textContent = 'No se pudo abrir el pago';
+            copy.textContent = (err && err.message) || 'La cotización no está disponible. Vuelve a Cotizar o escribe a un asesor.';
+            actions.innerHTML =
+              '<a class="btn primary" href="/cotizar">Ir a cotizar</a>' +
+              '<a class="btn" href="https://wa.me/573226834084" target="_blank" rel="noopener">Chatear con asesor</a>';
+          });
+        });
+        return;
+      }
+
       if (!txn) {
         title.textContent = 'Pagos 360Preventa';
-        copy.textContent = 'Los cobros de anticipo y entrega se abren desde tu cotización o Mi perfil.';
+        copy.textContent = 'Los cobros de anticipo y entrega se abren desde tu cotización, el PDF o Mi perfil.';
         return;
       }
 
@@ -230,17 +265,7 @@
         });
       }
 
-      if (window.PreventaPaddle) open();
-      else {
-        var tries = 0;
-        var t = setInterval(function () {
-          tries += 1;
-          if (window.PreventaPaddle || tries > 40) {
-            clearInterval(t);
-            open();
-          }
-        }, 50);
-      }
+      waitApi(open);
     })();
   </script>
 </body>

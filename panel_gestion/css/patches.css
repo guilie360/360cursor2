@@ -541,6 +541,15 @@ body.hunter-mode .portal{min-height:0}
  .miperfil-mode #homeView .portal-card{min-height:140px}
 }
 
+/* Credenciales tras PDF (cotizador / panel) */
+.client-cred-fields{
+  display:grid;gap:12px;margin:16px 0;padding:14px 16px;
+  border:1px solid rgba(255,255,255,.12);border-radius:13px;background:rgba(0,0,0,.28)
+}
+.client-cred-fields small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#888;margin-bottom:2px}
+.client-cred-fields b{display:block;font-size:15px;font-weight:600;color:#fff;word-break:break-word;-webkit-user-select:text;user-select:text}
+.client-cred-hint{font-size:12px!important;color:rgba(255,255,255,.45)!important}
+
 /* ===== patch ===== */
 
 @media(max-width:520px){#pathChooser .visual-manual .visual-title{font-size:30px!important}}

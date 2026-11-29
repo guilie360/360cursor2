@@ -313,14 +313,24 @@
             customer_name: name,
             customer_email: email,
             proyecto_label: c.proyectoLabel,
-            source: location.pathname.indexOf('cotizador') >= 0 ? 'cotizador' : 'panel',
+            source: location.pathname.indexOf('cotizador') >= 0 || location.pathname.indexOf('cotizar') >= 0
+              ? 'cotizador'
+              : 'panel',
             quote_snapshot: c.quoteSnapshot || undefined
           };
           var host = document.getElementById('orderPaySchedule');
           var pedidoId = host && host.getAttribute('data-pedido-id');
           if (pedidoId) payload.pedido_id = pedidoId;
+          var quoteId = (window.__boxiesLastQuoteId || c.quoteId || '').toString();
+          if (quoteId) payload.cotizacion_id = quoteId;
           var data = await createCheckout(payload);
           if (data.pedido_id && host) host.setAttribute('data-pedido-id', data.pedido_id);
+          if (quoteId && data.pedido_id && window.PreventaQuotes && PreventaQuotes.markPedido) {
+            try {
+              var share = pagosCheckoutUrl(data.transaction_id, email, { stage: stage });
+              await PreventaQuotes.markPedido(quoteId, data.pedido_id, share);
+            } catch (eMark) {}
+          }
           if (statusEl) statusEl.textContent = 'Abriendo checkout… el IVA se calcula ahí si aplica.';
           await openCheckout(data.transaction_id, email, { stage: stage });
           if (statusEl) statusEl.textContent = 'Checkout abierto. Al completar, el estado se actualizará automáticamente.';
@@ -1773,6 +1783,45 @@
     refresh();
   }
 
+  /** Deep link PDF: /pagos/?quote=<uuid>&stage=deposit */
+  async function checkoutFromQuoteId(quoteId, stage) {
+    stage = stage || 'deposit';
+    quoteId = String(quoteId || '').trim();
+    if (!quoteId) throw new Error('Falta el id de la cotización.');
+    var row = null;
+    if (window.PreventaQuotes && typeof PreventaQuotes.getQuotePublic === 'function') {
+      row = await PreventaQuotes.getQuotePublic(quoteId);
+    }
+    if (!row || !row.id) throw new Error('Cotización no encontrada.');
+    var email = String(row.customer_email || '').trim().toLowerCase();
+    var totalEuros = (Number(row.total_cents) || 0) / 100;
+    var data = await createCheckout({
+      stage: stage,
+      cotizacion_id: row.id,
+      pedido_id: row.pedido_id || undefined,
+      quote_total_euros: totalEuros,
+      customer_name: row.customer_name,
+      customer_email: email,
+      proyecto_label: row.proyecto_label || 'Showroom 360Preventa',
+      source: 'pdf_quote_link',
+      quote_snapshot: row.quote_snapshot || undefined,
+      is_test: !!row.is_test
+    });
+    try {
+      window.__boxiesLastQuoteId = row.id;
+    } catch (e) {}
+    if (window.PreventaQuotes && data.pedido_id) {
+      try {
+        var share = pagosCheckoutUrl(data.transaction_id, email, { stage: stage });
+        await PreventaQuotes.markPedido(row.id, data.pedido_id, share);
+      } catch (eMark) {
+        /* markPedido requiere sesión de equipo; edge ya enlazó cotización↔pedido */
+      }
+    }
+    await openCheckout(data.transaction_id, email, { stage: stage });
+    return data;
+  }
+
   window.PanelPaddle = {
     mount: function (root) {
       var el = root && (root.querySelector('[data-payments-root]') || root.querySelector('#panelPaymentsRoot') || root);
@@ -1786,6 +1835,8 @@
     hunterSplit: hunterSplit,
     moneyFromCents: moneyFromCents,
     openCheckout: openCheckout,
+    checkoutFromQuoteId: checkoutFromQuoteId,
+    createCheckout: createCheckout,
     productId: PRODUCT_REF,
     clientToken: CLIENT_TOKEN
   };

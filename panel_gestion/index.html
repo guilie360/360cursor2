@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/shared/css/site-chrome.css?v=9">
   <link rel="stylesheet" href="/shared/css/global-nav.css?v=13">
   <link rel="stylesheet" href="css/base.css?v=panel75">
-  <link rel="stylesheet" href="css/patches.css?v=panel76">
+  <link rel="stylesheet" href="css/patches.css?v=panel77">
 </head>
 <body class="portal-mode">
 <div id="teamChatPopup" class="portal-hidden" role="dialog" aria-modal="false" aria-label="Chat del equipo">
@@ -529,6 +529,24 @@
  </div>
 </div>
 
+<div class="order-modal hidden" id="clientCredModal" role="dialog" aria-modal="true" aria-labelledby="clientCredTitle">
+ <div class="order-dialog order-dialog--compact client-cred-dialog">
+  <button class="order-dialog-close" id="clientCredClose" type="button" aria-label="Cerrar">×</button>
+  <div class="eyebrow">360PREVENTA · MI PERFIL</div>
+  <h2 id="clientCredTitle">Esta es tu cuenta</h2>
+  <p class="desc">Guarda estos datos. Con ellos entras a Mi perfil para pagar y seguir tu proyecto.</p>
+  <div class="client-cred-fields" id="clientCredFields">
+   <div><small>Correo</small><b id="clientCredEmail">—</b></div>
+   <div><small>Contraseña</small><b id="clientCredPass">—</b></div>
+  </div>
+  <p class="desc client-cred-hint">Tu contraseña es tu celular. Aquí solo se muestran dígitos parciales (ej. 322*****84).</p>
+  <div class="actions summary-actions">
+   <button class="btn primary" type="button" id="clientCredContinue">Continuar</button>
+   <button class="btn" type="button" id="clientCredDownload">Descargar imagen</button>
+  </div>
+ </div>
+</div>
+
 <div class="order-modal hidden" id="orderModal" role="dialog" aria-modal="true" aria-labelledby="orderTitle">
  <div class="order-dialog order-dialog--compact">
   <button class="order-dialog-close" id="modalClose" type="button" aria-label="Cerrar">×</button>
@@ -545,7 +563,7 @@
     </select>
    </div>
    <div class="field phone-field"><label for="customerPhone">WhatsApp / celular</label><input id="customerPhone" type="tel" placeholder="300 123 4567" autocomplete="tel" required>
-    <small class="desc" style="margin-top:6px;display:block">Acceso a <strong>Mi perfil</strong>: correo + celular (sin +57).</small>
+    <small class="desc" style="margin-top:6px;display:block">Acceso a <strong>Mi perfil</strong>: correo + tu celular como contraseña.</small>
    </div>
    <details class="order-fold order-biz-fold">
     <summary>Empresa / VAT (opcional)</summary>
@@ -610,19 +628,19 @@
 <script src="/js/shared/config.js"></script>
 <script src="/js/auth/storage-prefs.js"></script>
 <script src="/js/auth/client.js"></script>
-<script src="/js/shared/client-account.js?v=3"></script>
+<script src="/js/shared/client-account.js?v=4"></script>
 <script src="/js/auth/redirects.js"></script>
 <script src="/js/auth/login-api.js?v=1"></script>
 <script src="/shared/js/fullscreen-persist.js?v=9"></script>
 <script src="/shared/js/nav-no-status.js?v=2"></script>
 <script src="/shared/js/page-transit.js?v=6"></script>
 <script src="/shared/js/global-nav.js?v=28"></script>
-<script src="/js/shared/quote-pdf.js?v=1"></script>
-<script src="js/quotes-store.js?v=5"></script>
-<script src="js/payments-paddle.js?v=27"></script>
+<script src="/js/shared/quote-pdf.js?v=2"></script>
+<script src="js/quotes-store.js?v=6"></script>
+<script src="js/payments-paddle.js?v=28"></script>
 <script src="js/panel-database.js?v=5"></script>
 <script src="js/paddle-countries.js?v=2"></script>
-<script src="js/app.js?v=fs39"></script>
+<script src="js/app.js?v=fs40"></script>
 <script src="/shared/js/password-toggle.js?v=1"></script>
 <script src="js/panel-auth.js?v=8"></script>
 <script src="js/team-chat.js?v=13"></script>

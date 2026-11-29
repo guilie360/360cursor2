@@ -492,6 +492,21 @@ body.cotizador-app #orderModal .total-line strong{
   font:400 var(--t-lg)/1 var(--font-display)!important;
   color:#f3f3f1!important;
 }
+/* Credenciales tras descargar PDF */
+body.cotizador-app #clientCredModal .client-cred-fields,
+body.cotizador-app .client-cred-fields{
+  display:grid;gap:12px;margin:16px 0;
+  padding:14px 16px;border:1px solid rgba(255,255,255,.12);border-radius:13px;
+  background:rgba(0,0,0,.28);
+}
+body.cotizador-app .client-cred-fields small{
+  display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#888;margin-bottom:2px;
+}
+body.cotizador-app .client-cred-fields b{
+  display:block;font-size:15px;font-weight:600;color:#fff;word-break:break-word;
+  -webkit-user-select:text;user-select:text;
+}
+body.cotizador-app .client-cred-hint{font-size:12px!important;color:rgba(255,255,255,.45)!important}
 body.cotizador-app #orderModal .quote-pay-terms{
   margin:12px 0 0;
   padding:10px 12px;

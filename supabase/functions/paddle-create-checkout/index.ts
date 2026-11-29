@@ -85,15 +85,41 @@ Deno.serve(async (req) => {
     return json(400, { error: "stage debe ser deposit o balance." });
   }
 
-  const customerName = String(body.customer_name || "").trim().slice(0, 200);
-  const customerEmail = String(body.customer_email || "").trim().toLowerCase()
+  let customerName = String(body.customer_name || "").trim().slice(0, 200);
+  let customerEmail = String(body.customer_email || "").trim().toLowerCase()
     .slice(0, 320);
-  const proyectoLabel = String(body.proyecto_label || "Showroom 360Preventa")
+  let proyectoLabel = String(body.proyecto_label || "Showroom 360Preventa")
     .trim().slice(0, 200);
   let pedidoId = String(body.pedido_id || "").trim();
+  const cotizacionId = String(
+    body.cotizacion_id || body.quote_id || "",
+  ).trim();
 
   const adminDb = admin;
   let pedido: Record<string, unknown> | null = null;
+  let quoteSnapshot: unknown = body.quote_snapshot || {};
+  let quoteTotalEuros = Number(body.quote_total_euros ?? body.amount_euros ?? 0);
+  let isTestFlag = body.is_test === true || body.is_test === "true";
+
+  /* Deep link PDF: cargar cotización y reusar pedido si ya existe */
+  if (cotizacionId && !pedidoId) {
+    const { data: coti, error: cotiErr } = await adminDb
+      .from("panel_cotizaciones")
+      .select("*")
+      .eq("id", cotizacionId)
+      .maybeSingle();
+    if (cotiErr) return json(500, { error: cotiErr.message });
+    if (!coti) return json(404, { error: "Cotización no encontrada." });
+    customerName = String(coti.customer_name || customerName || "").trim();
+    customerEmail = String(coti.customer_email || customerEmail || "")
+      .trim().toLowerCase();
+    proyectoLabel = String(coti.proyecto_label || proyectoLabel ||
+      "Showroom 360Preventa").trim();
+    quoteSnapshot = coti.quote_snapshot || quoteSnapshot;
+    quoteTotalEuros = (Number(coti.total_cents) || 0) / 100;
+    isTestFlag = isTestFlag || !!coti.is_test;
+    if (coti.pedido_id) pedidoId = String(coti.pedido_id);
+  }
 
   if (pedidoId) {
     const { data, error } = await adminDb
@@ -105,7 +131,7 @@ Deno.serve(async (req) => {
     if (!data) return json(404, { error: "Pedido no encontrado." });
     pedido = data;
   } else {
-    const totalEuros = Number(body.quote_total_euros ?? body.amount_euros ?? 0);
+    const totalEuros = quoteTotalEuros;
     const totalCents = Math.round(totalEuros * 100);
     if (!Number.isFinite(totalCents) || totalCents < 100) {
       return json(400, { error: "Total mínimo 1,00 €." });
@@ -115,8 +141,7 @@ Deno.serve(async (req) => {
     }
     const parts = splitCents(totalCents);
     const hunter = hunterSplit(totalCents);
-    const isTest = body.is_test === true || body.is_test === "true" ||
-      paddleEnv === "sandbox";
+    const isTest = isTestFlag || paddleEnv === "sandbox";
     const { data, error } = await adminDb
       .from("panel_pedidos")
       .insert({
@@ -129,12 +154,13 @@ Deno.serve(async (req) => {
         balance_cents: parts.balance,
         hunter_commission_cents: hunter.full,
         status: "pendiente_anticipo",
-        quote_snapshot: body.quote_snapshot || {},
+        quote_snapshot: quoteSnapshot || {},
         is_test: isTest,
         metadata: {
           source: body.source || "cotizador",
           is_test: isTest,
           paddle_env: paddleEnv,
+          cotizacion_id: cotizacionId || null,
         },
       })
       .select("*")
@@ -281,9 +307,22 @@ Deno.serve(async (req) => {
     .update({ [txnField]: txnId, updated_at: new Date().toISOString() })
     .eq("id", pedidoId);
 
+  if (cotizacionId && pedidoId) {
+    const checkoutShare = checkoutUrl || null;
+    await adminDb
+      .from("panel_cotizaciones")
+      .update({
+        pedido_id: pedidoId,
+        last_checkout_url: checkoutShare,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", cotizacionId);
+  }
+
   return json(200, {
     ok: true,
     pedido_id: pedidoId,
+    cotizacion_id: cotizacionId || null,
     transaction_id: txnId,
     checkout_url: checkoutUrl || null,
     stage,

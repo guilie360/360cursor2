@@ -97,11 +97,40 @@
       is_test: isTest
     };
 
-    var result = await client.from(TABLE).insert(row);
-    if (result.error) {
-      throw new Error(result.error.message || result.error.details || 'Error al guardar cotización');
+    /* RPC: anon no puede SELECT; insert().select('id') fallaría */
+    var rpcPayload = {
+      customer_name: row.customer_name,
+      customer_email: row.customer_email,
+      customer_phone: row.customer_phone,
+      customer_country: row.customer_country,
+      company_name: row.company_name,
+      vat_id: row.vat_id,
+      proyecto_label: row.proyecto_label,
+      total_cents: row.total_cents,
+      currency: row.currency,
+      quote_snapshot: row.quote_snapshot,
+      source: row.source,
+      is_test: row.is_test
+    };
+    var rpc = await client.rpc('panel_cotizaciones_public_save', { p: rpcPayload });
+    if (rpc.error) {
+      /* Fallback legacy insert (sin id) si la RPC aún no está desplegada */
+      var result = await client.from(TABLE).insert(row);
+      if (result.error) {
+        throw new Error(rpc.error.message || result.error.message || 'Error al guardar cotización');
+      }
+      return { ok: true, id: null, total_cents: totalCents, is_test: isTest };
     }
-    return { ok: true, total_cents: totalCents, is_test: isTest };
+    return { ok: true, id: rpc.data || null, total_cents: totalCents, is_test: isTest };
+  }
+
+  async function getQuotePublic(id) {
+    if (!id) return null;
+    var client = getAnonClient() || getClient();
+    if (!client) throw new Error('Supabase no disponible.');
+    var result = await client.rpc('panel_cotizaciones_public_get', { p_id: id });
+    if (result.error) throw new Error(result.error.message || 'No se pudo cargar la cotización');
+    return result.data || null;
   }
 
   async function listQuotes(opts) {
@@ -171,6 +200,7 @@
 
   window.PreventaQuotes = {
     saveQuote: saveQuote,
+    getQuotePublic: getQuotePublic,
     listQuotes: listQuotes,
     deleteQuote: deleteQuote,
     deleteTestQuotes: deleteTestQuotes,

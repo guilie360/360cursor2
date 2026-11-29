@@ -129,7 +129,8 @@
     }
     buildRows();
     var headerBottom = 405;
-    var footerHeight = 245;
+    /* Dos filas de CTAs (2×2) + total + pie */
+    var footerHeight = 340;
     var available = H - headerBottom - footerHeight - 100;
     while (contentHeight > available && fontSize > 14) {
       fontSize -= 0.5;
@@ -139,9 +140,10 @@
     }
     var rowsStart = headerBottom;
     var totalH = 112;
-    var ctaH = 62;
+    var ctaH = 56;
+    var ctaGapY = 16;
     var totalY = Math.max(rowsStart + contentHeight + 28, H - footerHeight - 140);
-    var ctaY = totalY + totalH + 34;
+    var ctaY = totalY + totalH + 28;
 
     var canvas = document.createElement('canvas');
     canvas.width = W;
@@ -285,7 +287,8 @@
       y += rh;
     });
 
-    var totalYFinal = Math.min(Math.max(y + 28, totalY), H - ctaH - 22 - totalH - 90);
+    var ctaBlockH = ctaH * 2 + ctaGapY;
+    var totalYFinal = Math.min(Math.max(y + 28, totalY), H - ctaBlockH - 28 - totalH - 90);
     var mid = totalYFinal + totalH / 2;
     c.save();
     c.shadowColor = 'rgba(0,0,0,.76)';
@@ -315,46 +318,58 @@
     var bw = 420;
     var gap = 28;
     var lx = (W - (bw * 2 + gap)) / 2;
+    var ctaY1 = totalYFinal + totalH + 28;
+    var ctaY2 = ctaY1 + ctaH + ctaGapY;
+    var quoteId = String(data.quoteId || data.quote_id || '').trim();
+    var emailQ = encodeURIComponent(email || '');
     var waMsg = 'Hola, soy ' + (name || 'cliente') +
       '. Vi mi cotización de showroom en 360Preventa (total estimado ' + totalText +
+      (quoteId ? ', ref ' + quoteId.slice(0, 8) : '') +
       ') y quiero hablar con un asesor.';
-    var links = [
-      { x: lx, url: 'https://360preventa.com' },
-      { x: lx + bw + gap, url: 'https://wa.me/573226834084?text=' + encodeURIComponent(waMsg) }
+    var payUrl = quoteId
+      ? ('https://360preventa.com/pagos/?quote=' + encodeURIComponent(quoteId) +
+        '&stage=deposit' + (email ? '&email=' + emailQ : ''))
+      : 'https://360preventa.com/cotizar';
+    var profileUrl = 'https://360preventa.com/miperfil/?bienvenida=1' +
+      (email ? '&email=' + emailQ : '');
+    var items = [
+      { x: lx, y: ctaY1, label: 'VER DEMO', url: 'https://360preventa.com/#demo' },
+      { x: lx + bw + gap, y: ctaY1, label: 'CHATEAR', url: 'https://wa.me/573226834084?text=' + encodeURIComponent(waMsg) },
+      { x: lx, y: ctaY2, label: 'PAGAR ANTICIPO', url: payUrl },
+      { x: lx + bw + gap, y: ctaY2, label: 'MI PERFIL', url: profileUrl }
     ];
-    function cta(x, label) {
+    function cta(x, yBtn, label) {
       c.save();
       c.shadowColor = 'rgba(0,0,0,.72)';
       c.shadowBlur = 24;
       c.shadowOffsetY = 9;
-      var g = c.createLinearGradient(x, ctaY, x, ctaY + ctaH);
+      var g = c.createLinearGradient(x, yBtn, x, yBtn + ctaH);
       g.addColorStop(0, '#1b1b1b');
       g.addColorStop(1, '#0b0b0b');
-      rr(x, ctaY, bw, ctaH, 13);
+      rr(x, yBtn, bw, ctaH, 13);
       c.fillStyle = g;
       c.fill();
       c.restore();
-      rr(x, ctaY, bw, ctaH, 13);
+      rr(x, yBtn, bw, ctaH, 13);
       c.strokeStyle = 'rgba(205,178,138,.56)';
       c.lineWidth = 1.5;
       c.stroke();
       c.fillStyle = '#eee8dd';
-      c.font = '700 17px ' + SANS;
+      c.font = '700 16px ' + SANS;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(label, x + bw / 2, ctaY + ctaH / 2 + 1);
+      c.fillText(label, x + bw / 2, yBtn + ctaH / 2 + 1);
       c.textBaseline = 'alphabetic';
     }
-    cta(links[0].x, 'VER DEMO');
-    cta(links[1].x, 'CONTACTAR ASESOR');
-    canvas._links = links.map(function (l) {
-      return { x: l.x, y: ctaY, w: bw, h: ctaH, url: l.url };
+    items.forEach(function (it) { cta(it.x, it.y, it.label); });
+    canvas._links = items.map(function (l) {
+      return { x: l.x, y: l.y, w: bw, h: ctaH, url: l.url };
     });
 
     c.fillStyle = '#8f887d';
     c.font = '400 13px ' + SANS;
     c.textAlign = 'center';
-    c.fillText('360PREVENTA.COM  ·  SHOWROOM INMOBILIARIO', W / 2, H - 76);
+    c.fillText('360PREVENTA.COM  ·  SHOWROOM INMOBILIARIO', W / 2, H - 52);
     return canvas;
   }
 

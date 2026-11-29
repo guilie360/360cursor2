@@ -1,6 +1,6 @@
 /**
- * Cuenta cliente (Mi perfil): email = usuario, celular (sin +57) = contraseña.
- * Se provisiona SOLO al pagar (no al descargar PDF).
+ * Cuenta cliente (Mi perfil): email = usuario, celular = contraseña (normalizado).
+ * Se provisiona al descargar PDF y también al pagar anticipo.
  */
 (function (global) {
   var WELCOME_KEY = 'boxiesClientWelcome';
@@ -146,7 +146,7 @@
     return result.data;
   }
 
-  /** Provision + login. Solo al pagar. */
+  /** Provision + login (PDF download o pago). */
   async function ensureClientAccess(opts) {
     opts = opts || {};
     var f = opts.fields || readOrderFields();
@@ -206,7 +206,7 @@
 
     ctx.fillStyle = '#666';
     ctx.font = '400 22px Manrope, Arial, sans-serif';
-    ctx.fillText('La contraseña es tu celular sin +57.', 96, 980);
+    ctx.fillText('Tu contraseña es tu celular (se muestran dígitos parciales).', 96, 980);
     ctx.fillText('https://360preventa.com/miperfil', 96, 1020);
 
     var a = document.createElement('a');
