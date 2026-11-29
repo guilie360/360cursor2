@@ -315,6 +315,21 @@ if(headerLogo){
     goToSection('inicio',{updateHash:true});
   });
 }
+/* CTA demo → cotizar (mismo transit que el menú) */
+const finalQuoteCta=$('#finalQuoteCta');
+if(finalQuoteCta){
+  finalQuoteCta.addEventListener('click',e=>{
+    e.preventDefault();
+    window.BoxiesGlobalNav?.close?.();
+    try{
+      if(window.BoxiesPageTransit){
+        window.BoxiesPageTransit.markPending();
+        window.BoxiesPageTransit.show();
+      }else sessionStorage.setItem('boxiesTransitPending','1');
+    }catch(err){}
+    location.href='/cotizar';
+  });
+}
 if(document.readyState==='complete') bootHashJump();
 else addEventListener('load',bootHashJump);
 /* Páginas estáticas de tipologías: apartamento, estudio y coliving */
