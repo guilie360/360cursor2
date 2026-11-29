@@ -299,12 +299,9 @@
         }
         btn.disabled = true;
         try {
-          // Cuenta / tarjeta de bienvenida solo al anticipo (creación de acceso)
-          if (stage === 'deposit' && window.ClientAccount && typeof ClientAccount.ensureClientAccess === 'function') {
-            if (statusEl) statusEl.textContent = 'Creando tu acceso a Mi perfil…';
-            await ClientAccount.ensureClientAccess({
-              fields: { name: name, email: email, phone: phone }
-            });
+          // Cuenta se crea solo tras pago ok; aquí solo guardamos datos para el popup.
+          if (stage === 'deposit' && window.ClientAccount && typeof ClientAccount.stashPending === 'function') {
+            ClientAccount.stashPending({ name: name, email: email, phone: phone });
           }
           if (statusEl) statusEl.textContent = 'Creando cobro Paddle…';
           var payload = {
@@ -1794,13 +1791,18 @@
     }
     if (!row || !row.id) throw new Error('Cotización no encontrada.');
     var email = String(row.customer_email || '').trim().toLowerCase();
+    var name = String(row.customer_name || '').trim();
+    var phone = String(row.customer_phone || '').trim();
     var totalEuros = (Number(row.total_cents) || 0) / 100;
+    if (stage === 'deposit' && window.ClientAccount && typeof ClientAccount.stashPending === 'function') {
+      ClientAccount.stashPending({ name: name, email: email, phone: phone });
+    }
     var data = await createCheckout({
       stage: stage,
       cotizacion_id: row.id,
       pedido_id: row.pedido_id || undefined,
       quote_total_euros: totalEuros,
-      customer_name: row.customer_name,
+      customer_name: name,
       customer_email: email,
       proyecto_label: row.proyecto_label || 'Showroom 360Preventa',
       source: 'pdf_quote_link',

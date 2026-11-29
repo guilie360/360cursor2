@@ -330,8 +330,9 @@
       ? ('https://360preventa.com/pagos/?quote=' + encodeURIComponent(quoteId) +
         '&stage=deposit' + (email ? '&email=' + emailQ : ''))
       : 'https://360preventa.com/cotizar';
-    var profileUrl = 'https://360preventa.com/miperfil/?bienvenida=1' +
-      (email ? '&email=' + emailQ : '');
+    /* Mi perfil existe tras el anticipo; el CTA lleva al login (cuenta creada al pagar). */
+    var profileUrl = 'https://360preventa.com/miperfil/' +
+      (email ? '?email=' + emailQ : '');
     var items = [
       { x: lx, y: ctaY1, label: 'VER DEMO', url: 'https://360preventa.com/#demo' },
       { x: lx + bw + gap, y: ctaY1, label: 'CHATEAR', url: 'https://wa.me/573226834084?text=' + encodeURIComponent(waMsg) },

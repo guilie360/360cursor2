@@ -610,6 +610,7 @@ $('downloadPdf').addEventListener('click',async()=>{
   $('confirmStatus').textContent='Ingresa un correo electrónico válido para descargar la cotización.';
   $('customerEmail').focus();return;
  }
+ /* Celular se guarda en la cotización; la cuenta se crea solo al pagar anticipo. */
  if(window.ClientAccount){
   const fieldErr=ClientAccount.validateFields({name,email,phone});
   if(fieldErr){
@@ -621,18 +622,6 @@ $('downloadPdf').addEventListener('click',async()=>{
  try{
   $('downloadPdf').disabled=true;
   $('downloadPdf').textContent='Preparando…';
-  $('confirmStatus').textContent='Creando tu acceso a Mi perfil…';
-  let welcome=null;
-  if(window.ClientAccount?.ensureClientAccess){
-   try{
-    const access=await ClientAccount.ensureClientAccess({fields:{name,email,phone}});
-    welcome=access&&access.welcome;
-   }catch(provErr){
-    console.warn('Provision cuenta:',provErr);
-    $('confirmStatus').textContent=(provErr&&provErr.message)||'No se pudo crear el acceso. Revisa el celular.';
-    return;
-   }
-  }
   $('confirmStatus').textContent='Guardando cotización…';
   let quoteId=null;
   try{
@@ -649,16 +638,9 @@ $('downloadPdf').addEventListener('click',async()=>{
   const jpeg=canvas.toDataURL('image/jpeg',0.96);
   const pdf=createSinglePagePdf(jpeg,canvas);
   downloadBlob(pdf,`Showroom_Cotizacion_${safeFileName()}.pdf`);
-  if(welcome){
-   showClientCredModal(welcome);
-   $('confirmStatus').textContent=quoteId
-     ?'PDF listo. Cuenta creada y cotización guardada.'
-     :'PDF listo. Cuenta creada (cotización no guardada).';
-  }else{
-   $('confirmStatus').textContent=quoteId
-     ?'PDF listo. La cotización quedó guardada.'
-     :'PDF generado.';
-  }
+  $('confirmStatus').textContent=quoteId
+    ?'PDF listo. Al pagar el anticipo se crea tu acceso a Mi perfil.'
+    :'PDF generado.';
  }catch(error){
   console.error('Error al generar el PDF:',error);
   $('confirmStatus').textContent='No se pudo generar el PDF. Inténtalo de nuevo.';

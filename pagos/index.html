@@ -111,9 +111,9 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/js/shared/config.js"></script>
-  <script src="/js/shared/client-account.js?v=4"></script>
+  <script src="/js/shared/client-account.js?v=5"></script>
   <script src="/panel_gestion/js/quotes-store.js?v=6"></script>
-  <script src="/panel_gestion/js/payments-paddle.js?v=28"></script>
+  <script src="/panel_gestion/js/payments-paddle.js?v=29"></script>
   <script>
     (function () {
       var params = new URLSearchParams(location.search);
@@ -203,9 +203,33 @@
       if (ok) {
         if (stage === 'balance' || stage === 'entrega') {
           showPaidThanks('balance');
-        } else {
-          showWelcome();
+          return;
         }
+        /* Cuenta solo tras anticipo confirmado */
+        title.textContent = 'Pago recibido';
+        copy.textContent = 'Creando tu acceso a Mi perfil…';
+        (async function provisionAfterPay() {
+          var pending = (window.ClientAccount && ClientAccount.readPending && ClientAccount.readPending()) || null;
+          var fields = pending || {};
+          if (!fields.email && email) fields.email = email;
+          try {
+            if (window.ClientAccount && typeof ClientAccount.ensureClientAccess === 'function' &&
+                fields.email && fields.phone) {
+              await ClientAccount.ensureClientAccess({ fields: fields });
+              if (ClientAccount.clearPending) ClientAccount.clearPending();
+            }
+          } catch (err) {
+            console.warn('Provision post-pago', err);
+            title.textContent = 'Pago recibido';
+            copy.textContent = 'Tu pago está confirmado. Si no ves tus datos de acceso, escribe a un asesor con el correo ' +
+              (fields.email || email || 'usado en el pago') + '.';
+            actions.innerHTML =
+              '<a class="btn primary" href="/miperfil/">Ir a Mi perfil</a>' +
+              '<a class="btn" href="https://wa.me/573226834084" target="_blank" rel="noopener">Chatear con asesor</a>';
+            return;
+          }
+          showWelcome();
+        })();
         return;
       }
 

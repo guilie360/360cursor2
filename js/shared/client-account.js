@@ -1,9 +1,10 @@
 /**
  * Cuenta cliente (Mi perfil): email = usuario, celular = contraseña (normalizado).
- * Se provisiona al descargar PDF y también al pagar anticipo.
+ * Se provisiona solo tras un pago de anticipo confirmado (no al descargar PDF).
  */
 (function (global) {
   var WELCOME_KEY = 'boxiesClientWelcome';
+  var PENDING_KEY = 'boxiesClientPending';
 
   function phonePassword(raw) {
     var digits = String(raw || '').replace(/\D/g, '');
@@ -71,6 +72,27 @@
 
   function clearWelcome() {
     try { sessionStorage.removeItem(WELCOME_KEY); } catch (e) {}
+  }
+
+  /** Datos del cliente antes de abrir Paddle; se usan al volver con ?pago=ok. */
+  function stashPending(fields) {
+    try {
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify(fields || {}));
+    } catch (e) {}
+  }
+
+  function readPending() {
+    try {
+      var raw = sessionStorage.getItem(PENDING_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearPending() {
+    try { sessionStorage.removeItem(PENDING_KEY); } catch (e) {}
   }
 
   function welcomeFromFields(f) {
@@ -146,7 +168,7 @@
     return result.data;
   }
 
-  /** Provision + login (PDF download o pago). */
+  /** Provision + login tras pago de anticipo confirmado. */
   async function ensureClientAccess(opts) {
     opts = opts || {};
     var f = opts.fields || readOrderFields();
@@ -246,6 +268,9 @@
   global.ClientAccount = {
     phonePassword: phonePassword,
     maskPassword: maskPassword,
+    stashPending: stashPending,
+    readPending: readPending,
+    clearPending: clearPending,
     readOrderFields: readOrderFields,
     validateFields: validateFields,
     provision: provision,
