@@ -192,8 +192,12 @@ var AuthBootstrap = (function () {
 
       bindAuthStateChange();
       await initNormalSession();
-      /* After /auth/callback.html → showroom redirect, restore UI from saved return state. */
-      if (typeof OAuthApi !== 'undefined' &&
+      /* After /auth/callback.html → showroom redirect, restore UI from saved return state.
+       * Never run this once a hosted ViewRoom gate owns the page (would jump to /boxies). */
+      if (!(window.__boxiesHostedShowroomGate ||
+            (document.documentElement &&
+             document.documentElement.classList.contains('hosted-showroom-gate'))) &&
+          typeof OAuthApi !== 'undefined' &&
           typeof OAuthApi.hasReturnState === 'function' &&
           OAuthApi.hasReturnState()) {
         if (typeof VisitorAuthModal !== 'undefined') VisitorAuthModal.close();

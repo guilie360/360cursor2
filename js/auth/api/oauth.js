@@ -105,8 +105,29 @@ var OAuthApi = (function () {
     });
   }
 
+  function isAppShellPath(path) {
+    var p = String(path || '').replace(/\/+$/, '') || '/';
+    return /^\/boxies(?:\/|$)/i.test(p) ||
+      /^\/panel_gestion(?:\/|$)/i.test(p) ||
+      /^\/admin(?:2)?(?:\/|$)/i.test(p);
+  }
+
+  function isPublicExperiencePath(path) {
+    var p = String(path || '').replace(/\/+$/, '') || '/';
+    if (p === '/' || /^\/index\.html$/i.test(p)) return false;
+    if (/^\/(auth|boxies|landing|login|panel_gestion|cotizar|cotizador|miperfil|pagos|quotation|privacidad|condiciones|assets|css|js|supabase|images|admin|admin2)(?:\/|$)/i.test(p)) {
+      return false;
+    }
+    return /^\/[A-Za-z0-9_-]+\/?$/.test(p);
+  }
+
   function restoreUiState(options) {
     options = options || {};
+    if (window.__boxiesHostedShowroomGate ||
+        (document.documentElement && document.documentElement.classList.contains('hosted-showroom-gate'))) {
+      clearReturnState();
+      return;
+    }
     if (options.enterProject &&
         typeof window.shouldBlockAutoMenuOpen === 'function' &&
         window.shouldBlockAutoMenuOpen() &&
@@ -130,8 +151,12 @@ var OAuthApi = (function () {
 
         if (targetPath) {
           var currentPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
-          var normalizedTarget = targetPath.replace(/\/+$/, '') || '/';
+          var normalizedTarget = String(targetPath).split('?')[0].replace(/\/+$/, '') || '/';
           if (currentPath !== normalizedTarget) {
+            /* Staff OAuth return to /boxies must not steal public /{slug} showrooms */
+            if (isPublicExperiencePath(currentPath) && isAppShellPath(normalizedTarget)) {
+              return;
+            }
             window.location.replace(originSafe() + targetPath);
             return;
           }

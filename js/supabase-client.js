@@ -284,6 +284,14 @@ function handoffHostedShowroomGate(row) {
   var title = String((row && row.title) || 'Showroom').trim() || 'Showroom';
   var embedUrl = String((row && row.embed_url) || '').trim();
   try {
+    window.__boxiesHostedShowroomGate = true;
+  } catch (_eFlag) {}
+  try {
+    if (typeof OAuthApi !== 'undefined' && typeof OAuthApi.clearReturnState === 'function') {
+      OAuthApi.clearReturnState();
+    }
+  } catch (_eOauth) {}
+  try {
     document.title = title;
   } catch (eTitle) {}
   try {
@@ -471,13 +479,16 @@ function fetchHostedShowroomBySlug(slug) {
     });
 }
 
+var __publishedProjectPromise = null;
+
 function fetchPublishedProject() {
+  if (__publishedProjectPromise) return __publishedProjectPromise;
   var slug = typeof getProjectSlugFromUrl === 'function' ? getProjectSlugFromUrl() : null;
   if (typeof BootDebug !== 'undefined') BootDebug.log('fetchPublishedProject slug', slug);
   if (!slug) {
     return Promise.reject(new Error('Sin proyecto en la URL'));
   }
-  return fetchHostedShowroomBySlug(slug).then(function (hosted) {
+  __publishedProjectPromise = fetchHostedShowroomBySlug(slug).then(function (hosted) {
     if (hosted && hosted.embed_url) {
       if (typeof BootDebug !== 'undefined') {
         BootDebug.log('hosted showroom gate', { slug: hosted.slug, title: hosted.title });
@@ -486,6 +497,7 @@ function fetchPublishedProject() {
     }
     return fetchPublishedBoxiesProject(slug);
   });
+  return __publishedProjectPromise;
 }
 
 function fetchPublishedBoxiesProject(slug) {
