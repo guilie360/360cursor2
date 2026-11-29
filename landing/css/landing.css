@@ -348,7 +348,7 @@ body.scroll-story-active:not(.scroll-story-reveal) .scroll-stage-inner{
   display:inline-flex;align-items:center;justify-content:center;
   padding:14px 22px;
   border:1px solid rgba(214,210,204,.34);
-  border-radius:999px;
+  border-radius:13px;
   background:rgba(10,10,10,.55);
   -webkit-backdrop-filter:blur(12px);
   backdrop-filter:blur(12px);
