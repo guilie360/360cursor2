@@ -680,6 +680,37 @@ body.cotizador-app #pathChooser .flip-card{
   min-width:0!important;
   width:100%!important;
 }
+/* Ayuda discreta bajo ambas tarjetas — no compite con VER OPCIÓN */
+body.cotizador-app #pathChooser .path-chooser-help{
+  grid-column:1 / -1;
+  margin:6px 0 0;
+  padding:0 8px;
+  text-align:center;
+}
+body.cotizador-app #pathChooser .path-chooser-help-link{
+  display:inline-block;
+  color:rgba(214,210,204,.42);
+  font-family:var(--font-ui, 'DM Sans', Arial, sans-serif);
+  font-size:var(--t-xs, 10px);
+  font-weight:500;
+  letter-spacing:.04em;
+  line-height:1.4;
+  text-decoration:none;
+  border-bottom:1px solid transparent;
+  transition:color .2s ease, border-color .2s ease;
+}
+body.cotizador-app #pathChooser .path-chooser-help-link:hover,
+body.cotizador-app #pathChooser .path-chooser-help-link:focus-visible{
+  color:rgba(214,210,204,.78);
+  border-bottom-color:rgba(214,210,204,.28);
+  outline:none;
+}
+@media (max-width:850px){
+  body.cotizador-app #pathChooser .path-chooser-help{
+    margin-top:4px;
+    padding-bottom:4px;
+  }
+}
 /*
  * Cel: frente compacto (altura = contenido).
  * El reverso NO hereda esa altura: al .flipped se abre el alto para la imagen.
