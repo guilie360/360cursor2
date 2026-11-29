@@ -8,10 +8,15 @@
  * Otherwise /{slug} flashes #projectCover + share/fullscreen/menu before Runtime mounts. */
 (function () {
   try {
-    var seg = String(location.pathname || '/')
-      .split('/')
-      .filter(Boolean)[0] || '';
-    if (!seg) return;
+    var path = String(location.pathname || '/');
+    var params = new URLSearchParams(location.search || '');
+    /* /index.html without ?proyecto= is the old PWA entry — send visitors to landing */
+    if (/\/index\.html$/i.test(path) && !params.get('proyecto')) {
+      location.replace('/' + (location.search || '') + (location.hash || ''));
+      return;
+    }
+    var seg = path.split('/').filter(Boolean)[0] || '';
+    if (!seg || /^index\.html$/i.test(seg)) return;
     if (/^(auth|boxies|landing|login|quotation|admin|admin2|css|js|supabase|assets|images)$/i.test(seg)) {
       return;
     }
@@ -1104,7 +1109,7 @@ if (typeof BootDebug !== 'undefined') {
   <script>typeof BootDebug !== 'undefined' && BootDebug.log('INDEX AFTER: js/shared/formatters.js');</script>
     <script>typeof BootDebug !== 'undefined' && BootDebug.log('INDEX BEFORE: js/supabase-client.js?v=fetch1');</script>
 <script>typeof BootDebug !== 'undefined' && BootDebug.log("BEGIN js/supabase-client.js?v=fetch1");</script>
-<script src="js/supabase-client.js?v=ws7977"></script>
+<script src="js/supabase-client.js?v=ws7988"></script>
 <script>typeof BootDebug !== 'undefined' && BootDebug.log("END js/supabase-client.js?v=fetch1");</script>
   <script>typeof BootDebug !== 'undefined' && BootDebug.log('INDEX AFTER: js/supabase-client.js?v=fetch1');</script>
     <script>typeof BootDebug !== 'undefined' && BootDebug.log('INDEX BEFORE: js/auth/client.js');</script>

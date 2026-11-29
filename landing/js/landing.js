@@ -267,13 +267,19 @@ if(fine){
     b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();b.style.transform=`translate(${clamp((e.clientX-r.left-r.width/2)*.28,-10,10)}px,${clamp((e.clientY-r.top-r.height/2)*.35,-8,8)}px)`});
     b.addEventListener('pointerleave',()=>b.style.transform='');
   });
-  document.documentElement.classList.add('has-cur');
   $$('.showroom').forEach(a=>a.dataset.cursor='EXPLORAR');
   const c=document.createElement('div');c.className='cur';const lb=document.createElement('span');c.appendChild(lb);
   const d=document.createElement('div');d.className='cur-dot';
   document.body.append(c,d);
-  let x=innerWidth/2,y=innerHeight/2,cx=x,cy=y;
-  addEventListener('pointermove',e=>{x=e.clientX;y=e.clientY;c.style.opacity=1;d.style.opacity=1;d.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`});
+  /* Hide system cursor only after custom dots exist (avoids blank pointer on JS stalls). */
+  document.documentElement.classList.add('has-cur');
+  let x=innerWidth/2,y=innerHeight/2,cx=x,cy=y,seenMove=false;
+  addEventListener('pointermove',e=>{
+    seenMove=true;
+    x=e.clientX;y=e.clientY;
+    c.style.opacity=1;d.style.opacity=1;
+    d.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`;
+  });
   document.addEventListener('pointerover',e=>{
     const t=e.target.closest('[data-cursor]'),i=e.target.closest('a,button');
     if(t){lb.textContent=t.dataset.cursor}
@@ -285,6 +291,15 @@ if(fine){
   addEventListener('pointerup',()=>c.classList.remove('down'));
   document.addEventListener('mouseleave',()=>{c.style.opacity=0;d.style.opacity=0});
   (function loop(){cx+=(x-cx)*.16;cy+=(y-cy)*.16;c.style.transform=`translate(${cx}px,${cy}px) translate(-50%,-50%)`;requestAnimationFrame(loop)})();
+  /* If the custom layer never receives input, restore the OS cursor. */
+  setTimeout(()=>{
+    if(seenMove) return;
+    if(!document.body.contains(c)||!document.body.contains(d)){
+      document.documentElement.classList.remove('has-cur');
+      return;
+    }
+    c.style.opacity=1;d.style.opacity=1;
+  },1200);
 }
 
 /* PANTALLA COMPLETA (persiste en toda la plataforma vía BoxiesFullscreen) */

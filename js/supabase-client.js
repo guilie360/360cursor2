@@ -428,8 +428,17 @@ function handoffHostedShowroomGate(row) {
 
 function fetchHostedShowroomBySlug(slug) {
   if (!slug) return Promise.resolve(null);
+  if (typeof SUPABASE_URL === 'undefined' || typeof SUPABASE_ANON_KEY === 'undefined') {
+    return Promise.resolve(null);
+  }
   var path = '/rest/v1/rpc/panel_hosted_showroom_by_slug';
-  return fetch(SUPABASE_URL + path, {
+  var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var timedOut = false;
+  var timer = setTimeout(function () {
+    timedOut = true;
+    if (controller) controller.abort();
+  }, 8000);
+  var fetchOpts = {
     method: 'POST',
     headers: {
       apikey: SUPABASE_ANON_KEY,
@@ -438,16 +447,28 @@ function fetchHostedShowroomBySlug(slug) {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({ p_slug: slug })
-  }).then(function (res) {
-    if (!res.ok) return null;
-    return res.json();
-  }).then(function (rows) {
-    if (Array.isArray(rows) && rows.length) return rows[0];
-    if (rows && rows.id) return rows;
-    return null;
-  }).catch(function () {
-    return null;
-  });
+  };
+  if (controller) fetchOpts.signal = controller.signal;
+  return fetch(SUPABASE_URL + path, fetchOpts)
+    .then(function (res) {
+      clearTimeout(timer);
+      if (!res.ok) return null;
+      return res.json();
+    })
+    .then(function (rows) {
+      if (Array.isArray(rows) && rows.length) return rows[0];
+      if (rows && rows.id) return rows;
+      return null;
+    })
+    .catch(function () {
+      clearTimeout(timer);
+      if (timedOut) {
+        try {
+          document.documentElement.classList.remove('slug-boot-pending');
+        } catch (_eTo) {}
+      }
+      return null;
+    });
 }
 
 function fetchPublishedProject() {

@@ -1,10 +1,16 @@
 # Pretty project URLs → same index.html (URL stays /demo, /proyecto1, …)
+DirectoryIndex landing/index.html index.html
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
   # Official BOXIES product landing at /
   RewriteRule ^$ landing/index.html [L]
+
+  # Bare /index.html (PWA manifest / DirectoryIndex) → landing; keep ?proyecto=
+  RewriteCond %{QUERY_STRING} !(^|&)proyecto= [NC]
+  RewriteRule ^index\.html$ / [R=302,L]
 
   # Public quote app (pretty URL) — same engine as panel, no login
   RewriteRule ^cotizar/?$ cotizador/index.html [L]

@@ -10,8 +10,6 @@
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
   function $$(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
 
-  document.documentElement.classList.add('has-cur');
-
   function bindMag(root) {
     (root ? root.querySelectorAll('.mag') : $$('.mag')).forEach(function (b) {
       if (b.dataset.magBound === '1') return;
@@ -35,13 +33,16 @@
   var d = document.createElement('div');
   d.className = 'cur-dot';
   document.body.append(c, d);
+  document.documentElement.classList.add('has-cur');
 
   var x = innerWidth / 2;
   var y = innerHeight / 2;
   var cx = x;
   var cy = y;
+  var seenMove = false;
 
   addEventListener('pointermove', function (e) {
+    seenMove = true;
     x = e.clientX;
     y = e.clientY;
     c.style.opacity = 1;
@@ -74,4 +75,14 @@
 
   var mo = new MutationObserver(function () { bindMag(); });
   mo.observe(document.body, { childList: true, subtree: true });
+
+  setTimeout(function () {
+    if (seenMove) return;
+    if (!document.body.contains(c) || !document.body.contains(d)) {
+      document.documentElement.classList.remove('has-cur');
+      return;
+    }
+    c.style.opacity = 1;
+    d.style.opacity = 1;
+  }, 1200);
 })();
